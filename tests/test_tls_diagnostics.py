@@ -203,6 +203,7 @@ def test_cross_signed_intermediate_uses_the_trusted_alternative(pki, tmp_path):
         == cross_signed.fingerprint(hashes.SHA256()).hex()
     )
     assert result["verified_path"][-1]["label"] == "Alternative Root"
+    assert not any(f.get("code") == "chain_order" for f in result["findings"])
 
 
 def test_actual_tls_handshake_exposes_supplied_chain(pki, tmp_path):
@@ -1175,3 +1176,95 @@ def test_tls_api_does_not_grant_cross_origin_json_preflight(app, monkeypatch):
     assert "Access-Control-Allow-Origin" not in response.headers
     assert "Access-Control-Allow-Headers" not in response.headers
     assert not app.extensions["tls_diagnostics_limiter"].global_checks
+
+
+@pytest.mark.parametrize("trusted", [True, False])
+def test_misordered_supplied_issuer_is_reported_independently_of_trust(
+    pki, tmp_path, trusted
+):
+    bundle = pki.bundle
+    if not trusted:
+        key = ec.generate_private_key(ec.SECP256R1())
+        unrelated_root = _certificate(
+            _name("Unrelated Root"), key, _name("Unrelated Root"), key, ca=True
+        )
+        path = tmp_path / "unrelated.pem"
+        path.write_bytes(unrelated_root.public_bytes(serialization.Encoding.PEM))
+        bundle = str(path)
+    result = analyze_chain(
+        "www.example.org",
+        [_der(pki.leaf), _der(pki.root), _der(pki.intermediate)],
+        bundle,
+    )
+    findings = [f for f in result["findings"] if f.get("code") == "chain_order"]
+    assert len(findings) == 1
+    assert findings[0]["severity"] == "warning"
+    assert "certificate 3 directly issues certificate 1" in findings[0]["message"]
+    assert "stricter clients can fail" in findings[0]["message"]
+    assert result["validation"]["status"] == ("valid" if trusted else "invalid")
+    assert [c["label"] for c in result["supplied_chain"]] == [
+        "www.example.org",
+        "Test Root",
+        "Test Intermediate",
+    ]
+    assert any("Sending a root" in f["message"] for f in result["findings"])
+
+
+@pytest.mark.parametrize("include_root", [False, True])
+def test_ordered_chain_has_no_order_finding(pki, include_root):
+    chain = [_der(pki.leaf), _der(pki.intermediate)]
+    if include_root:
+        chain.append(_der(pki.root))
+    result = analyze_chain("www.example.org", chain, pki.bundle)
+    assert result["validation"]["status"] == "valid"
+    assert not any(f.get("code") == "chain_order" for f in result["findings"])
+
+
+def test_deeper_misordered_intermediate_is_reported(pki):
+    key = ec.generate_private_key(ec.SECP256R1())
+    lower = _certificate(
+        _name("Lower Intermediate"),
+        key,
+        pki.intermediate.subject,
+        pki.intermediate_key,
+        ca=True,
+    )
+    leaf = _certificate(_name("www.example.org"), pki.leaf_key, lower.subject, key)
+    result = analyze_chain(
+        "www.example.org",
+        [_der(leaf), _der(lower), _der(pki.root), _der(pki.intermediate)],
+        pki.bundle,
+    )
+    assert result["validation"]["status"] == "valid"
+    finding = next(f for f in result["findings"] if f.get("code") == "chain_order")
+    assert "certificate 4 directly issues certificate 2" in finding["message"]
+
+
+def test_issuer_name_match_without_valid_signature_does_not_prove_order(pki):
+    wrong_key = ec.generate_private_key(ec.SECP256R1())
+    wrong_issuer = _certificate(
+        pki.intermediate.subject, wrong_key, pki.root.subject, pki.root_key, ca=True
+    )
+    result = analyze_chain(
+        "www.example.org",
+        [_der(pki.leaf), _der(pki.root), _der(wrong_issuer)],
+        pki.bundle,
+    )
+    assert result["validation"]["status"] == "invalid"
+    assert not any(f.get("code") == "chain_order" for f in result["findings"])
+
+
+def test_missing_issuer_and_unused_trailing_certificates_do_not_imply_order(pki):
+    result = analyze_chain(
+        "www.example.org", [_der(pki.leaf), _der(pki.root)], pki.bundle
+    )
+    assert result["validation"]["status"] == "invalid"
+    assert not any(f.get("code") == "chain_order" for f in result["findings"])
+
+    result = analyze_chain(
+        "www.example.org",
+        [_der(pki.leaf), _der(pki.intermediate), _der(pki.root), _der(pki.leaf)],
+        pki.bundle,
+    )
+    assert result["validation"]["status"] == "valid"
+    assert not any(f.get("code") == "chain_order" for f in result["findings"])

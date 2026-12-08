@@ -99,6 +99,10 @@ About section uses normal headings and paragraphs, matching DNS Lookup. Text exp
 - **Validation and findings:** cryptography's WebPKI server policy checks the
   hostname, dates, signatures, constraints, and relevant extensions. Findings
   appear when there is a specific issue or information such as a supplied root.
+  An ordering warning identifies a supplied issuer that does not immediately
+  follow its child, using issuer names and signature verification. It can appear
+  even when path validation succeeds; missing issuers and unused trailing
+  certificates do not by themselves establish an ordering problem.
   The default bundle is certifi; set `ca_bundle` to a local PEM path to replace
   it. This validation does not emulate every browser or OS.
 - **Certificate and connection details:** public keys, signatures, SANs, dates,

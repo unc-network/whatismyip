@@ -22,7 +22,7 @@ import certifi
 import dns.exception
 import dns.resolver
 from cryptography import x509
-from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, ed448, ed25519, rsa
 from cryptography.x509.oid import AuthorityInformationAccessOID, NameOID
@@ -360,6 +360,37 @@ def _hostname_matches(certificate: x509.Certificate, hostname: str) -> bool:
     return False
 
 
+def _directly_issued_by(
+    certificate: x509.Certificate, issuer: x509.Certificate
+) -> bool:
+    """Confirm issuer names and the signature, independently of path trust."""
+    try:
+        certificate.verify_directly_issued_by(issuer)
+    except (InvalidSignature, UnsupportedAlgorithm, ValueError, TypeError):
+        return False
+    return True
+
+
+def _chain_order_finding(certificates: list[x509.Certificate]) -> dict | None:
+    """Follow the supplied leaf's issuers; flag only a confirmed misplaced issuer."""
+    for index, certificate in enumerate(certificates[:-1]):
+        if _directly_issued_by(certificate, certificate):
+            break  # A self-signed root ends this chain; trailing extras are unused.
+        if _directly_issued_by(certificate, certificates[index + 1]):
+            continue
+        for issuer_index, issuer in enumerate(certificates):
+            if issuer_index != index and _directly_issued_by(certificate, issuer):
+                return {
+                    "severity": "warning",
+                    "code": "chain_order",
+                    "message": f"The server-supplied chain is out of issuer order: certificate {issuer_index + 1} directly issues certificate {index + 1}, but does not immediately follow it. Send the website certificate first, followed by each issuing intermediate; normally omit the root. Clients that rebuild the chain may still validate it, but stricter clients can fail.",
+                }
+        # A missing or unverifiable issuer is a validation issue. Do not inspect
+        # unrelated trailing certificates as though they continue the leaf's chain.
+        break
+    return None
+
+
 def analyze_chain(hostname: str, raw_chain: list[bytes], ca_bundle: str = "") -> dict:
     """Validate the observed leaf and supplied intermediates without network I/O."""
     if (
@@ -381,7 +412,8 @@ def analyze_chain(hostname: str, raw_chain: list[bytes], ca_bundle: str = "") ->
         ) from exc
 
     leaf = certificates[0]
-    findings = []
+    order_finding = _chain_order_finding(certificates)
+    findings = [order_finding] if order_finding else []
     hostname_match = _hostname_matches(leaf, hostname)
     supplied = [certificate_details(cert, "server", now) for cert in certificates]
     if not hostname_match:
