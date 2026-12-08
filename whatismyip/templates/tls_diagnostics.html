@@ -74,6 +74,14 @@
           <button id="tls-pem" class="btn btn-outline-primary btn-sm" type="button">Download supplied PEM</button>
         </div>
       </div>
+      <section id="tls-findings-panel" class="mt-3" aria-labelledby="tls-findings-heading" hidden>
+        <h3 class="h6 mb-2" id="tls-findings-heading">Findings</h3>
+        <ul id="tls-findings" class="tls-findings mb-0"></ul>
+        <details id="tls-validation-details" class="mt-3" hidden>
+          <summary>Validation details</summary>
+          <p id="tls-validation-error" class="tls-break small mt-2 mb-0"></p>
+        </details>
+      </section>
       <details class="mt-3">
         <summary>Connection and trust details</summary>
         <dl id="tls-connection" class="tls-fields mt-3 mb-0"></dl>
@@ -92,17 +100,6 @@
         <dl id="tls-browser-source" class="tls-fields small mt-3"></dl>
         <p id="tls-browser-other" class="small"></p>
         <p id="tls-browser-limits" class="small mb-0"></p>
-      </details>
-    </div>
-  </section>
-
-  <section id="tls-findings-panel" class="card shadow mb-4" aria-labelledby="tls-findings-heading" hidden>
-    <div class="card-body">
-      <h2 class="card-title h5" id="tls-findings-heading">Findings</h2>
-      <ul id="tls-findings" class="tls-findings mb-0"></ul>
-      <details id="tls-validation-details" class="mt-3" hidden>
-        <summary>Validation details</summary>
-        <p id="tls-validation-error" class="tls-break small mt-2 mb-0"></p>
       </details>
     </div>
   </section>

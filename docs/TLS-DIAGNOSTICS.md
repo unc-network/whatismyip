@@ -96,7 +96,8 @@ data, or error messages. No unique-user or unique-site count is collected.
 ## Report behavior
 
 The report keeps results, affected certificates, policy dates, and next actions
-visible. Connection metadata, policy evidence, and raw constraints are expandable. The
+visible. Findings appear within the Certificate report summary and hide when
+there are none. Connection metadata, policy evidence, and raw constraints are expandable. The
 About section uses normal headings and paragraphs, matching DNS Lookup. Text exports retain these details.
 
 - **Server-supplied chain:** the certificates captured from one TLS handshake,
@@ -112,6 +113,11 @@ About section uses normal headings and paragraphs, matching DNS Lookup. Text exp
   follow its child, using issuer names and signature verification. It can appear
   even when path validation succeeds; missing issuers and unused trailing
   certificates do not by themselves establish an ordering problem.
+  Currently valid certificates with seven days or less remaining get an amber
+  “Expires in X days” badge and a warning in findings and text exports. Expired
+  and not-yet-valid certificates remain red. Countdown days round up; the exact
+  seven-day threshold uses the server check time. Warnings do not change path
+  validation and are deduplicated across the two chain views.
   The default bundle is certifi; set `ca_bundle` to a local PEM path to replace
   it. This validation does not emulate every browser or OS.
 - **Certificate and connection details:** public keys, signatures, SANs, dates,

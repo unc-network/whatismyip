@@ -9,11 +9,12 @@ from __future__ import annotations
 import errno
 import hashlib
 import ipaddress
+import math
 import re
 import socket
 import ssl
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,7 @@ from whatismyip.browser_trust import assess_browser_trust
 
 _MAX_CHAIN_LENGTH = 12
 _MAX_CHAIN_BYTES = 256 * 1024
+_EXPIRY_WARNING_DAYS = 7
 
 
 class DiagnosticError(ValueError):
@@ -306,6 +308,11 @@ def certificate_details(
         if now < valid_from
         else "expired" if now > valid_until else "current"
     )
+    remaining = valid_until - now
+    expires_soon = validity == "current" and remaining <= timedelta(
+        days=_EXPIRY_WARNING_DAYS
+    )
+    expires_in_days = max(0, math.ceil(remaining.total_seconds() / 86400))
     return {
         "subject": _text(certificate.subject.rfc4514_string()),
         "label": _text(
@@ -322,6 +329,8 @@ def certificate_details(
         "not_before": valid_from.isoformat(),
         "not_after": valid_until.isoformat(),
         "validity": validity,
+        "expires_soon": expires_soon,
+        "expires_in_days": expires_in_days,
         "public_key": key,
         "public_key_algorithm": (
             "RSA"
@@ -486,6 +495,22 @@ def analyze_chain(hostname: str, raw_chain: list[bytes], ca_bundle: str = "") ->
                 {
                     "severity": "warning",
                     "message": "The leaf certificate's issuer is absent from both the supplied chain and the trust bundle. A missing intermediate is a likely cause; issuer names alone do not prove a valid chain.",
+                }
+            )
+    expiry_notices = set()
+    for details in supplied + verified_path:
+        if details["expires_soon"] and details["sha256"] not in expiry_notices:
+            expiry_notices.add(details["sha256"])
+            days = details["expires_in_days"]
+            when = (
+                "today" if days == 0 else f"in {days} {'day' if days == 1 else 'days'}"
+            )
+            findings.append(
+                {
+                    "severity": "warning",
+                    "code": "expires_soon",
+                    "sha256": details["sha256"],
+                    "message": f"Certificate {details['label']} expires {when}. Its dates are still valid; trust-path validation is assessed separately.",
                 }
             )
     if any(cert["is_ca"] and cert["self_issued"] for cert in supplied[1:]):
