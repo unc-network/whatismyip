@@ -47,26 +47,25 @@
 <div class="row mt-3 mb-3">
   <div class="col">
     <h1 class="site-page-heading">TLS Certificate Diagnostics</h1>
-    <p class="site-page-subheading">Compare a website's certificate chain and trust path, and check for browser policy changes.</p>
+    <p class="site-page-subheading">Compare a website's supplied certificates with the validated trust path. Review expiration, hostname coverage, and browser CA policy notices.</p>
   </div>
 </div>
 
 {% if can_check %}
 <div class="row mb-4">
-  <div class="col-12">
-    <section class="card shadow" aria-labelledby="tls-check-heading">
+  <div class="col-lg-8">
+    <div class="card shadow">
       <div class="card-body">
-        <h2 id="tls-check-heading" class="card-title h5 mb-3">Check a website</h2>
         <form id="tls-form" data-endpoint="{{ url_for('tls.check') }}">
           {% if not tls_ipv6_enabled %}<input type="hidden" id="tls-family" value="ipv4">{% endif %}
           <div class="row g-3 align-items-start">
             <div class="col-md-{{ 7 if tls_ipv6_enabled else 10 }}">
               <label class="form-label fw-semibold" for="tls-hostname">Hostname or HTTPS URL</label>
               <input class="form-control" id="tls-hostname" type="text" maxlength="2048" placeholder="www.example.org" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="tls-hostname-help">
-              <div class="form-text" id="tls-hostname-help">Internal campus hostnames are supported. HTTPS defaults to port 443; include :port for a custom service. URL paths are ignored.{% if not tls_ipv6_enabled %}<span class="d-block">Checks use IPv4. IPv6 checks are not enabled on this server.</span>{% endif %}</div>
+              <div class="form-text" id="tls-hostname-help">HTTPS defaults to port 443; add :port for another service. URL paths are ignored.{% if not tls_ipv6_enabled %}<span class="d-block">IPv4 checks only; IPv6 is not enabled.</span>{% endif %}</div>
             </div>
             {% if tls_ipv6_enabled %}
-            <div class="col-md-3">
+            <div class="col-sm-5 col-md-3">
               <label class="form-label fw-semibold" for="tls-family">Connection</label>
               <div class="site-select-wrap">
                 <select class="form-select" id="tls-family" aria-describedby="tls-family-help">
@@ -78,18 +77,20 @@
               <div class="form-text" id="tls-family-help">One resolved address per check.</div>
             </div>
             {% endif %}
-            <div class="col-md-2 d-grid">
-              <span class="form-label fw-semibold invisible d-none d-md-block" aria-hidden="true">Action</span>
-              <button class="btn btn-primary px-3 text-nowrap" type="submit" id="tls-submit"><i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i>Check</button>
+            <div class="{% if tls_ipv6_enabled %}col-sm-7 {% endif %}col-md-2 d-grid">
+              <span class="form-label fw-semibold invisible{% if not tls_ipv6_enabled %} d-none d-md-block{% endif %}" aria-hidden="true">Action</span>
+              <button class="btn btn-primary" type="submit" id="tls-submit">
+                <i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i>Check
+              </button>
             </div>
           </div>
         </form>
       </div>
-    </section>
+    </div>
   </div>
 </div>
 
-<div id="tls-status" class="mb-3 small" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="tls-status" class="mb-3" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <div id="tls-results" hidden>
   <section class="card shadow mb-4" aria-labelledby="tls-summary-heading">

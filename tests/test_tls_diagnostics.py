@@ -1294,10 +1294,7 @@ def test_ipv6_selector_reflects_server_configuration(app, enabled):
     else:
         assert b'<select class="form-select" id="tls-family"' not in response.data
         assert b'<input type="hidden" id="tls-family" value="ipv4">' in response.data
-        assert (
-            b"Checks use IPv4. IPv6 checks are not enabled on this server."
-            in response.data
-        )
+        assert b"IPv4 checks only; IPv6 is not enabled." in response.data
         assert b'class="col-md-10"' in response.data
 
 

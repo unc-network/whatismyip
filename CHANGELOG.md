@@ -8,7 +8,7 @@ All notable changes to this project will be documented here. This project follow
 
 ### Changed
 
-- **Certificate report and progress** — the check form spans the content width, a spinner shows running checks, and findings appear within the report summary. Issue and Notice labels use accessible red/amber badges. Valid certificates with seven days or less remaining get an amber countdown in the chain views and text exports; expired certificates remain red.
+- **Certificate report and progress** — the check form follows DNS Lookup with a compact input card, no extra card heading, concise guidance, and consistent control/status styling. A spinner shows running checks, and findings appear within the report summary. Issue and Notice labels use accessible red/amber badges. Valid certificates with seven days or less remaining get an amber countdown in the chain views and text exports; expired certificates remain red.
 - **FAQ guidance** — adds DNS Lookup, connectivity, speed-test comparison, and certificate questions using the established accordion and structured-data format. Clarifies the main page's Internet provider and Organization fields, and distinguishes aggregate usage data from operational logs.
 - **Search discovery** — the public certificate explanation allows indexing and includes consistent canonical, social, and WebApplication metadata. Sitemap and robots URLs use the configured site URL, with enabled public pages and updated modification dates. Statistics and APIs remain excluded from the sitemap.
 
