@@ -4,6 +4,12 @@ All notable changes to this project will be documented here. This project follow
 
 ## [Unreleased]
 
+## [1.16.1] - 2026-12-08
+
+### Fixed
+
+- **IPv6 certificate checks** — default to disabled unless `ipv6_enabled = true` in `[tls_diagnostics]`. The page explains when IPv6 checks are unavailable, and the API rejects them before DNS or metrics work. IPv6 stack and route failures now identify the server limitation and suggest IPv4.
+
 ## [1.16.0] - 2026-12-08
 
 ### Added

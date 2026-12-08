@@ -21,6 +21,14 @@ that file:
 enabled = true
 ```
 
+IPv4 checks are available by default. Set `ipv6_enabled = true` in this section
+only when the application server has outbound IPv6 connectivity. Otherwise the
+connection selector is hidden with an IPv4-only explanation, and IPv6 API requests are rejected
+before DNS, rate-limit allocation, or metrics recording. This setting is separate
+from `FLASK_IPV6_SERVER_URL`, which controls browser access to the IPv6 endpoint.
+An IPv6 client can still run IPv4 checks. Requested connections never silently
+fall back to another address family.
+
 The information page is available to all visitors when the feature is enabled.
 Campus clients receive the form for checking campus and public targets. Off-campus
 visitors see a campus/VPN explanation with no form, result controls, or diagnostic
@@ -60,6 +68,7 @@ Optional settings in `[tls_diagnostics]` retain these defaults when omitted:
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
+| `ipv6_enabled` | `false` | Allow IPv6 checks when server egress supports them |
 | `timeout_seconds` | `10` | DNS/TLS time budget per check |
 | `checks_per_minute` | `6` | Accepted checks per client, per minute |
 | `global_checks_per_minute` | `30` | Accepted checks per process, per minute |
@@ -73,7 +82,7 @@ off-campus information view. Each admitted check records its requested IPv4/IPv6
 connection and one outcome: trusted path built, validation failed, or check could
 not complete. DNS, destination-policy, and connection failures count as checks
 that could not complete. Disabled, unauthorized, malformed, and rate-limited
-requests do not count as executed checks.
+requests, including requests for disabled IPv6 checks, do not count as executed checks.
 
 The statistics page shows totals and outcome/connection tables using the same
 window, daily aggregation, and retention as other diagnostics. The certificate

@@ -6,6 +6,7 @@ The socket connects to a checked numeric address, preserving the hostname as SNI
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import ipaddress
 import re
@@ -538,8 +539,21 @@ def inspect_certificate(
             "The TLS handshake failed. The checker requires TLS 1.2 or newer; no certificate report is available for this connection."
         ) from exc
     except OSError as exc:
+        if family == "ipv6" and exc.errno in {
+            errno.EAFNOSUPPORT,
+            errno.EPROTONOSUPPORT,
+            errno.EADDRNOTAVAIL,
+        }:
+            raise DiagnosticError(
+                "This server cannot make an IPv6 connection. Choose IPv4. No certificate check was completed."
+            ) from exc
+        if exc.errno == errno.ENETUNREACH:
+            suggestion = " Choose IPv4." if family == "ipv6" else ""
+            raise DiagnosticError(
+                f"The application server has no {family.upper()} route to this site.{suggestion} No certificate check was completed."
+            ) from exc
         raise DiagnosticError(
-            "The checker could not connect to this site's HTTPS service."
+            "The application server could not connect to this site's HTTPS service. No certificate check was completed."
         ) from exc
     except (
         ValueError,

@@ -39,6 +39,8 @@ public_resolver = "8.8.8.8"
 # Campus clients can check campus/public targets; others see connection instructions.
 # Uses server-side DNS/routes. See docs/TLS-DIAGNOSTICS.md for limits and trust details.
 enabled = false
+# Enable only when the application server has outbound IPv6 connectivity.
+ipv6_enabled = false
 # Empty uses certifi; a PEM file path replaces the default trust bundle.
 ca_bundle = ""
 
