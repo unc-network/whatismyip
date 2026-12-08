@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented here. This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) conventions.
 
+## [Unreleased]
+
+## [1.16.0] - 2026-12-08
+
+### Added
+
+- **TLS certificate diagnostics** — disabled by default, with checks restricted to campus clients using the site's shared source-IP checks. Off-campus visitors see connection instructions without diagnostic inputs. Inspects public and private campus hostnames, including RFC1918, CGNAT, and IPv6 ULA, with custom HTTPS ports. Compares supplied certificates with an offline validated trust path, showing hostname/date findings, algorithms, and browser policy signals, with text/PEM exports. Records page visits and aggregate check counts, connection families, and validation outcomes on Site Statistics without retaining targets or certificates. Checks use server-side DNS/routes and bounded resources; revocation is not checked. See [TLS diagnostics](docs/TLS-DIAGNOSTICS.md).
+- **Browser trust policy reporting** — matches certificate identities against dated Chrome root data and attributed CA transition notices, and separately checks Google's announced P-256 CA-key policy. Shows affected certificates, SCT/version rules, upcoming deadlines, and distinct website-key recommendations. Results are advisory; missing or stale required policy evidence prevents a “no matching restriction” result.
+
+### Changed
+
+- **Configuration example** — focused on deployment choices, with optional tuning defaults documented separately.
+- **Development dependencies** — raised the FileLock minimum to 4.3.0 to address known advisories in the development lock.
+
 ## [1.15.1] - 2026-11-06
 
 ### Fixed

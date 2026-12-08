@@ -4,6 +4,7 @@ gunicorn>=26.2.0
 python-dotenv>=1.2.4
 requests>=2.34.2
 dnspython>=2.9.2
+cryptography>=51.0.1
 urllib3>=2.8.0
 Flask-Compress>=1.26
 flask-cors>=6.0.5

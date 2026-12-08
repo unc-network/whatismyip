@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}TLS Certificate Diagnostics — What Is My IP?{% endblock %}
+{% block meta_description %}Inspect a website's supplied certificates, validated trust path, expiration dates, hostname coverage, and cryptographic algorithms.{% endblock %}
+{% block meta_keywords %}TLS certificate, certificate chain, intermediate certificate, certificate validation, SSL diagnostics{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block og_title %}TLS Certificate Diagnostics{% endblock %}
+{% block og_description %}Inspect supplied certificates and the checker's validated trust path.{% endblock %}
+{% block og_url %}{{ site_url }}/tls-diagnostics{% endblock %}
+{% block twitter_title %}TLS Certificate Diagnostics{% endblock %}
+{% block twitter_description %}Inspect supplied certificates and the checker's validated trust path.{% endblock %}
+
+{% block content %}
+<div class="row mt-3 mb-3">
+  <div class="col">
+    <h1 class="site-page-heading">TLS Certificate Diagnostics</h1>
+    <p class="site-page-subheading">Compare a website's certificate chain and trust path, and check for browser policy changes.</p>
+    <p class="small text-muted">Checks use this server's DNS and network routes, so results can differ from your device.</p>
+  </div>
+</div>
+
+{% if can_check %}
+<div class="row mb-4">
+  <div class="col-lg-8">
+    <section class="card shadow" aria-labelledby="tls-check-heading">
+      <div class="card-body">
+        <h2 id="tls-check-heading" class="card-title h5 mb-3">Check a website</h2>
+        <form id="tls-form" data-endpoint="{{ url_for('tls.check') }}">
+          <div class="row g-3 align-items-start">
+            <div class="col-md-7">
+              <label class="form-label fw-semibold" for="tls-hostname">Hostname or HTTPS URL</label>
+              <input class="form-control" id="tls-hostname" type="text" maxlength="2048" placeholder="www.example.org" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="tls-hostname-help">
+              <div class="form-text" id="tls-hostname-help">Internal campus hostnames are supported. HTTPS defaults to port 443; include :port for a custom service. URL paths are ignored.</div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold" for="tls-family">Connection</label>
+              <div class="site-select-wrap">
+                <select class="form-select" id="tls-family">
+                  <option value="ipv4">IPv4</option>
+                  <option value="ipv6">IPv6</option>
+                </select>
+                <i class="fa-solid fa-chevron-down site-select-icon" aria-hidden="true"></i>
+              </div>
+              <div class="form-text">One resolved address per check.</div>
+            </div>
+            <div class="col-md-2 d-grid">
+              <span class="form-label fw-semibold invisible d-none d-md-block" aria-hidden="true">Action</span>
+              <button class="btn btn-primary px-3 text-nowrap" type="submit" id="tls-submit"><i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i>Check</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="tls-status" class="mb-3 small" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<div id="tls-results" hidden>
+  <section class="card shadow mb-4" aria-labelledby="tls-summary-heading">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div>
+          <h2 id="tls-summary-heading" class="card-title h5">Certificate report</h2>
+          <p id="tls-target" class="tls-break mb-2"></p>
+          <div id="tls-badges" class="d-flex flex-wrap gap-2"></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button id="tls-copy" class="btn btn-outline-primary btn-sm" type="button">Copy report</button>
+          <button id="tls-download" class="btn btn-outline-primary btn-sm" type="button">Download report</button>
+          <button id="tls-pem" class="btn btn-outline-primary btn-sm" type="button">Download supplied PEM</button>
+        </div>
+      </div>
+      <details class="mt-3">
+        <summary>Connection and trust details</summary>
+        <dl id="tls-connection" class="tls-fields mt-3 mb-0"></dl>
+      </details>
+    </div>
+  </section>
+
+  <section class="card shadow mb-4" aria-labelledby="tls-browser-heading">
+    <div class="card-body">
+      <h2 class="card-title h5" id="tls-browser-heading">Browser trust changes and CA notices</h2>
+      <p id="tls-browser-summary" class="fw-semibold"></p>
+      <div id="tls-browser-matches"></div>
+      <div id="tls-browser-recommendations" class="mt-3" hidden></div>
+      <details>
+        <summary>Policy sources and limits</summary>
+        <dl id="tls-browser-source" class="tls-fields small mt-3"></dl>
+        <p id="tls-browser-other" class="small"></p>
+        <p id="tls-browser-limits" class="small mb-0"></p>
+      </details>
+    </div>
+  </section>
+
+  <section id="tls-findings-panel" class="card shadow mb-4" aria-labelledby="tls-findings-heading" hidden>
+    <div class="card-body">
+      <h2 class="card-title h5" id="tls-findings-heading">Findings</h2>
+      <ul id="tls-findings" class="tls-findings mb-0"></ul>
+      <details id="tls-validation-details" class="mt-3" hidden>
+        <summary>Validation details</summary>
+        <p id="tls-validation-error" class="tls-break small mt-2 mb-0"></p>
+      </details>
+    </div>
+  </section>
+
+  <div id="tls-comparison" class="tls-comparison mb-4">
+    <section class="tls-comparison-column" aria-labelledby="tls-supplied-heading">
+      <h2 id="tls-supplied-heading" class="h4">Server-supplied chain</h2>
+      <p class="small text-muted">Exactly what this endpoint sent, in handshake order. A trusted root is normally omitted.</p>
+      <ol id="tls-supplied" class="tls-chain"></ol>
+    </section>
+    <section class="tls-comparison-column" aria-labelledby="tls-path-heading">
+      <h2 id="tls-path-heading" class="h4">Validated trust path</h2>
+      <p class="small text-muted">The path built using the supplied certificates and the checker's trust bundle. Other clients can build different paths.</p>
+      <p id="tls-no-path" hidden>No validated path is available. Review the findings and validation details.</p>
+      <ol id="tls-path" class="tls-chain"></ol>
+    </section>
+  </div>
+</div>
+
+{% else %}
+<section class="card shadow mb-4" aria-labelledby="tls-access-heading">
+  <div class="card-body">
+    <h2 id="tls-access-heading" class="card-title h5 mb-3">Campus connection required</h2>
+    <p>Campus users can use this diagnostic to check both campus and public websites.</p>
+    <p>Your connection is currently identified as off campus. Connect to the campus network or campus VPN, then reload this page to use the diagnostic.</p>
+    {% if vpn_install_url %}
+    <p class="mb-0"><a href="{{ vpn_install_url }}">Campus VPN instructions</a></p>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<div class="row mb-5">
+  <div class="col-lg-10">
+    <section id="tls-scope" aria-labelledby="tls-scope-heading">
+      <h2 id="tls-scope-heading" class="h4">About this check</h2>
+      <p>One endpoint is observed from the application server and validated against the named trust bundle. Your browser can use a different path or trust policy. Certificate public keys, signatures, and the negotiated connection cipher are listed separately.</p>
+      <p class="mb-0"><strong>Revocation is not checked.</strong> The checker does not fetch intermediate, OCSP, or CRL URLs, verify SCT signatures, or test every browser policy. Reports are generated on demand and are not saved by the application.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block javascript %}
+{% if can_check %}
+<script src="{{ url_for('static', filename='js/tls-diagnostics.js', v=tls_script_version) }}"></script>
+{% endif %}
+{% endblock %}

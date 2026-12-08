@@ -180,6 +180,13 @@
 								   {% if request.path == '/dns-lookup' %}aria-current="page"{% endif %}>DNS Lookup</a>
 							</li>
 							{% endif %}
+							{% if tls_diagnostics_enabled %}
+							<li class="nav-item">
+								<a class="nav-link small py-1{% if request.path == '/tls-diagnostics' %} active fw-semibold{% endif %}"
+								   href="{{ url_for('tls.page') }}"
+								   {% if request.path == '/tls-diagnostics' %}aria-current="page"{% endif %}>Certificates</a>
+							</li>
+							{% endif %}
 							<li class="nav-item">
 								<a class="nav-link small py-1{% if request.path == '/faq' %} active fw-semibold{% endif %}"
 								   href="{{ site_url }}/faq"

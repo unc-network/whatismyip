@@ -98,6 +98,8 @@ def load_site_config(app: Flask) -> None:
             dns_section.get("max_concurrent_lookups", 4), 4, 1, 4
         )
 
+        _configure_tls_diagnostics(app, site_cfg.get("tls_diagnostics", {}))
+
         hostinfo_section = site_cfg.get("hostinfo", {})
         app.config["HOSTINFO_RATE_LIMIT_ENABLED"] = bool(
             hostinfo_section.get("rate_limit_enabled", True)
@@ -283,6 +285,23 @@ def _parse_resolver_address(app: Flask, value: object, label: str) -> str:
         return ""
 
 
+def _configure_tls_diagnostics(app: Flask, section: dict) -> None:
+    app.config["TLS_DIAGNOSTICS_ENABLED"] = bool(section.get("enabled", False))
+    app.config["TLS_DIAGNOSTICS_TIMEOUT"] = _bounded_float(
+        section.get("timeout_seconds", 10), 10, 1, 15
+    )
+    app.config["TLS_DIAGNOSTICS_RATE_LIMIT"] = _bounded_int(
+        section.get("checks_per_minute", 6), 6, 1, 60
+    )
+    app.config["TLS_DIAGNOSTICS_GLOBAL_RATE_LIMIT"] = _bounded_int(
+        section.get("global_checks_per_minute", 30), 30, 1, 300
+    )
+    app.config["TLS_DIAGNOSTICS_MAX_CONCURRENT"] = _bounded_int(
+        section.get("max_concurrent_checks", 2), 2, 1, 2
+    )
+    app.config["TLS_DIAGNOSTICS_CA_BUNDLE"] = str(section.get("ca_bundle", "")).strip()
+
+
 def _bounded_float(
     value: object, default: float, minimum: float, maximum: float
 ) -> float:
@@ -336,6 +355,7 @@ def _apply_defaults(app: Flask) -> None:
     app.config["DNS_LOOKUP_RATE_LIMIT"] = 30
     app.config["DNS_LOOKUP_GLOBAL_RATE_LIMIT"] = 300
     app.config["DNS_LOOKUP_MAX_CONCURRENT"] = 4
+    _configure_tls_diagnostics(app, {})
     app.config["HOSTINFO_RATE_LIMIT_ENABLED"] = True
     app.config["HOSTINFO_RATE_LIMIT"] = 6
     app.config["HOSTINFO_RATE_BURST"] = 8

@@ -25,6 +25,119 @@
   --site-chrome-link: var(--unc-fordham-fountain);
 }
 
+/* Certificate diagnostics reuses the site's approved text and status palette. */
+.tls-break {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.tls-fields {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(0, 3fr);
+  gap: .4rem 1rem;
+}
+
+.tls-fields dt,
+.tls-fields dd {
+  margin: 0;
+}
+
+.tls-chain {
+  list-style: none;
+  padding-left: 1rem;
+  border-left: 3px solid var(--site-border);
+}
+
+.tls-chain-item {
+  margin-bottom: 1rem;
+}
+
+.tls-comparison {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.tls-comparison-column {
+  min-width: 0;
+}
+
+@media (min-width: 992px) {
+  .tls-comparison {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Share header and certificate rows without measuring or fixing heights. */
+  @supports (grid-template-rows: subgrid) {
+    .tls-comparison {
+      grid-template-rows: repeat(var(--tls-comparison-rows, 3), auto);
+      row-gap: 1rem;
+    }
+
+    .tls-comparison-column {
+      display: grid;
+      grid-row: span var(--tls-comparison-rows, 3);
+      grid-template-rows: subgrid;
+    }
+
+    .tls-comparison-column > h2,
+    .tls-comparison-column > p {
+      margin-bottom: 0;
+    }
+
+    .tls-comparison-column > .tls-chain {
+      display: grid;
+      grid-row: 3 / -1;
+      grid-template-rows: subgrid;
+      margin-bottom: 0;
+    }
+
+    .tls-comparison-column > .tls-chain:empty {
+      display: none;
+    }
+
+    .tls-comparison .tls-chain-item {
+      min-width: 0;
+      margin-bottom: 0;
+    }
+
+    .tls-comparison .tls-chain-item > .card {
+      height: 100%;
+    }
+
+    #tls-no-path {
+      grid-row: 3 / -1;
+      align-self: start;
+    }
+  }
+}
+
+#tls-results summary:focus-visible {
+  outline: 3px solid var(--site-link);
+  outline-offset: 2px;
+}
+
+.tls-comparison a:focus-visible {
+  outline: 3px solid var(--site-link);
+  outline-offset: 2px;
+}
+
+#tls-results summary {
+  cursor: pointer;
+  color: var(--site-link);
+  text-decoration: underline;
+}
+
+@media (max-width: 575.98px) {
+  .tls-fields {
+    grid-template-columns: 1fr;
+    gap: .2rem;
+  }
+
+  .tls-fields dd {
+    margin-bottom: .6rem;
+  }
+}
+
 html,
 body {
   height: 100%;
@@ -323,71 +436,71 @@ html[data-theme="dark"] .text-muted {
   vertical-align: middle;
 }
 
-#dns-lookup-form .form-control,
-#dns-lookup-form .form-select,
-#dns-lookup-form .btn {
+:is(#dns-lookup-form, #tls-form) .form-control,
+:is(#dns-lookup-form, #tls-form) .form-select,
+:is(#dns-lookup-form, #tls-form) .btn {
   height: 40px;
 }
 
 /* Keep MDB form defaults aligned with the shared light/dark site palette. */
-#dns-lookup-form .form-label {
+:is(#dns-lookup-form, #tls-form) .form-label {
   color: var(--site-text);
 }
 
-#dns-lookup-form .form-text {
+:is(#dns-lookup-form, #tls-form) .form-text {
   color: var(--site-muted-text);
 }
 
-#dns-lookup-form .form-control,
-#dns-lookup-form .form-select {
+:is(#dns-lookup-form, #tls-form) .form-control,
+:is(#dns-lookup-form, #tls-form) .form-select {
   color: var(--site-text);
   background-color: var(--site-bg);
-  border-color: var(--site-border);
+  border-color: var(--site-muted-text);
 }
 
-#dns-lookup-form .form-control::placeholder {
+:is(#dns-lookup-form, #tls-form) .form-control::placeholder {
   color: var(--site-muted-text);
   opacity: 1;
 }
 
-#dns-lookup-form .form-control:hover,
-#dns-lookup-form .form-select:hover {
+:is(#dns-lookup-form, #tls-form) .form-control:hover,
+:is(#dns-lookup-form, #tls-form) .form-select:hover {
   border-color: var(--site-link);
 }
 
-#dns-lookup-form .form-control:focus,
-#dns-lookup-form .form-select:focus {
+:is(#dns-lookup-form, #tls-form) .form-control:focus,
+:is(#dns-lookup-form, #tls-form) .form-select:focus {
   color: var(--site-text);
   background-color: var(--site-bg);
   border-color: var(--site-link);
   box-shadow: none;
 }
 
-#dns-lookup-form .form-control:focus-visible,
-#dns-lookup-form .form-select:focus-visible {
+:is(#dns-lookup-form, #tls-form) .form-control:focus-visible,
+:is(#dns-lookup-form, #tls-form) .form-select:focus-visible {
   outline: 3px solid var(--site-link);
   outline-offset: 2px;
 }
 
-#dns-lookup-form .form-control:-webkit-autofill,
-#dns-lookup-form .form-control:-webkit-autofill:hover,
-#dns-lookup-form .form-control:-webkit-autofill:focus {
+:is(#dns-lookup-form, #tls-form) .form-control:-webkit-autofill,
+:is(#dns-lookup-form, #tls-form) .form-control:-webkit-autofill:hover,
+:is(#dns-lookup-form, #tls-form) .form-control:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--site-text);
   box-shadow: 0 0 0 1000px var(--site-bg) inset;
 }
 
-.dns-select-wrap {
+:is(.dns-select-wrap, .site-select-wrap) {
   position: relative;
 }
 
-#dns-lookup-form .dns-select-wrap .form-select {
+:is(#dns-lookup-form, #tls-form) :is(.dns-select-wrap, .site-select-wrap) .form-select {
   padding-right: 2.5rem;
   -webkit-appearance: none;
   appearance: none;
   background-image: none;
 }
 
-.dns-select-icon {
+:is(.dns-select-icon, .site-select-icon) {
   position: absolute;
   top: 50%;
   right: 0.85rem;
@@ -396,56 +509,56 @@ html[data-theme="dark"] .text-muted {
   transform: translateY(-50%);
 }
 
-#dns-lookup-form .form-select:focus + .dns-select-icon {
+:is(#dns-lookup-form, #tls-form) .form-select:focus + :is(.dns-select-icon, .site-select-icon) {
   color: var(--site-link);
 }
 
-/* The DNS card uses the same Bolin Creek surface as primary buttons in dark mode. */
-#dns-submit,
-#dns-submit:disabled {
+/* Diagnostic form actions share the site's accessible light/dark palette. */
+:is(#dns-submit, #tls-submit),
+:is(#dns-submit, #tls-submit):disabled {
   color: var(--unc-white);
   background-color: var(--unc-bolin-creek);
   border-color: var(--unc-bolin-creek);
 }
 
-#dns-submit:disabled {
+:is(#dns-submit, #tls-submit):disabled {
   opacity: 1;
 }
 
-#dns-submit:not(:disabled):not(.disabled):hover,
-#dns-submit:not(:disabled):not(.disabled):active,
-#dns-submit:not(:disabled):not(.disabled).active {
+:is(#dns-submit, #tls-submit):not(:disabled):not(.disabled):hover,
+:is(#dns-submit, #tls-submit):not(:disabled):not(.disabled):active,
+:is(#dns-submit, #tls-submit):not(:disabled):not(.disabled).active {
   color: var(--unc-white);
   background-color: var(--unc-navy);
   border-color: var(--unc-navy);
   filter: none;
 }
 
-#dns-submit:focus,
-#dns-submit:focus-visible {
+:is(#dns-submit, #tls-submit):focus,
+:is(#dns-submit, #tls-submit):focus-visible {
   outline: 3px solid var(--unc-navy);
   outline-offset: 2px;
   box-shadow: none;
 }
 
-html[data-theme="dark"] #dns-submit,
-html[data-theme="dark"] #dns-submit:disabled {
+html[data-theme="dark"] :is(#dns-submit, #tls-submit),
+html[data-theme="dark"] :is(#dns-submit, #tls-submit):disabled {
   color: var(--unc-navy);
   background-color: var(--unc-carolina-blue);
   border-color: var(--unc-carolina-blue);
 }
 
-html[data-theme="dark"] #dns-submit:not(:disabled):not(.disabled):hover,
-html[data-theme="dark"] #dns-submit:not(:disabled):not(.disabled):active,
-html[data-theme="dark"] #dns-submit:not(:disabled):not(.disabled).active {
+html[data-theme="dark"] :is(#dns-submit, #tls-submit):not(:disabled):not(.disabled):hover,
+html[data-theme="dark"] :is(#dns-submit, #tls-submit):not(:disabled):not(.disabled):active,
+html[data-theme="dark"] :is(#dns-submit, #tls-submit):not(:disabled):not(.disabled).active {
   color: var(--unc-navy);
   background-color: var(--unc-fordham-fountain);
   border-color: var(--unc-fordham-fountain);
   filter: none;
 }
 
-html[data-theme="dark"] #dns-submit:focus,
-html[data-theme="dark"] #dns-submit:focus-visible {
+html[data-theme="dark"] :is(#dns-submit, #tls-submit):focus,
+html[data-theme="dark"] :is(#dns-submit, #tls-submit):focus-visible {
   outline-color: var(--unc-white);
 }
 
