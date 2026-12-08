@@ -10,7 +10,7 @@ from flask_cors import CORS
 from whatismyip.db import _DEFAULT_METRICS_DB_PATH, ensure_metrics_store
 from whatismyip.site_config import load_site_config
 
-__version__ = "1.16.1"
+__version__ = "1.16.2"
 
 _APP_ROOT = os.path.join(os.path.dirname(__file__), "..")
 load_dotenv(os.path.join(_APP_ROOT, ".env"))
@@ -47,7 +47,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     @app.context_processor
     def inject_globals():
         return dict(
-            site_url=app.config["SERVER_URL"],
+            site_url=app.config["SERVER_URL"].rstrip("/"),
             ipv4_url=app.config["IPV4_SERVER_URL"],
             ipv6_url=app.config["IPV6_SERVER_URL"],
             bing_verification_token=app.config.get("BING_VERIFICATION_TOKEN", ""),

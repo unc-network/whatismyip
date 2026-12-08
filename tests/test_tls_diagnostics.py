@@ -21,6 +21,7 @@ from whatismyip.tls_diagnostics import (
     RestrictedDestination,
     _socket_chain,
     analyze_chain,
+    certificate_details,
     inspect_certificate,
     normalize_target,
     observe_tls,
@@ -29,7 +30,15 @@ from whatismyip.tls_diagnostics import (
 
 
 def _certificate(
-    subject, key, issuer, issuer_key, *, ca=False, expired=False, hostname=None
+    subject,
+    key,
+    issuer,
+    issuer_key,
+    *,
+    ca=False,
+    expired=False,
+    hostname=None,
+    not_after=None,
 ):
     now = datetime.now(UTC)
     builder = (
@@ -39,7 +48,7 @@ def _certificate(
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(now - timedelta(days=30))
-        .not_valid_after(now + timedelta(days=-1 if expired else 30))
+        .not_valid_after(not_after or now + timedelta(days=-1 if expired else 30))
         .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
         .add_extension(
             x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False
@@ -501,7 +510,7 @@ def test_enabled_page_has_accessible_controls_and_no_store(app):
     assert response.cache_control.no_store
     assert b'for="tls-hostname"' in response.data
     assert b'aria-live="polite"' in response.data
-    assert b"noindex, nofollow" in response.data
+    assert b'<meta name="robots" content="index, follow">' in response.data
     assert b"Revocation is not checked" in response.data
 
 
@@ -1285,10 +1294,7 @@ def test_ipv6_selector_reflects_server_configuration(app, enabled):
     else:
         assert b'<select class="form-select" id="tls-family"' not in response.data
         assert b'<input type="hidden" id="tls-family" value="ipv4">' in response.data
-        assert (
-            b"Checks use IPv4. IPv6 checks are not enabled on this server."
-            in response.data
-        )
+        assert b"IPv4 checks only; IPv6 is not enabled." in response.data
         assert b'class="col-md-10"' in response.data
 
 
@@ -1388,3 +1394,122 @@ def test_connection_errors_describe_server_egress_without_fallback(
     assert "No certificate check was completed." in str(raised.value)
     assert "Low-level environment details" not in str(raised.value)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "remaining,validity,soon,days",
+    [
+        (timedelta(days=7, seconds=1), "current", False, 8),
+        (timedelta(days=7), "current", True, 7),
+        (timedelta(days=6), "current", True, 6),
+        (timedelta(days=1), "current", True, 1),
+        (timedelta(hours=1), "current", True, 1),
+        (timedelta(0), "current", True, 0),
+        (timedelta(seconds=-1), "expired", False, 0),
+    ],
+)
+def test_seven_day_expiry_threshold_uses_exact_check_time(
+    pki, remaining, validity, soon, days
+):
+    checked_at = pki.leaf.not_valid_after_utc - remaining
+    details = certificate_details(pki.leaf, "server", checked_at)
+    assert details["validity"] == validity
+    assert details["expires_soon"] is soon
+    assert details["expires_in_days"] == days
+
+
+def test_future_certificate_dates_take_priority_over_expiry_warning(pki):
+    checked_at = pki.leaf.not_valid_before_utc - timedelta(seconds=1)
+    details = certificate_details(pki.leaf, "server", checked_at)
+    assert details["validity"] == "not_yet_valid"
+    assert details["expires_soon"] is False
+
+
+@pytest.mark.parametrize("role", ["leaf", "intermediate", "root"])
+def test_expiry_notices_cover_all_chain_roles_without_duplicates(pki, tmp_path, role):
+    expires = datetime.now(UTC) + timedelta(days=5)
+    leaf, intermediate, root = pki.leaf, pki.intermediate, pki.root
+    if role == "leaf":
+        leaf = _certificate(
+            leaf.subject,
+            pki.leaf_key,
+            intermediate.subject,
+            pki.intermediate_key,
+            not_after=expires,
+        )
+    elif role == "intermediate":
+        intermediate = _certificate(
+            intermediate.subject,
+            pki.intermediate_key,
+            root.subject,
+            pki.root_key,
+            ca=True,
+            not_after=expires,
+        )
+    else:
+        root = _certificate(
+            root.subject,
+            pki.root_key,
+            root.subject,
+            pki.root_key,
+            ca=True,
+            not_after=expires,
+        )
+    bundle = tmp_path / "expiry-roots.pem"
+    bundle.write_bytes(root.public_bytes(serialization.Encoding.PEM))
+    result = analyze_chain(
+        "www.example.org", [_der(leaf), _der(intermediate), _der(root)], str(bundle)
+    )
+    assert result["validation"]["status"] == "valid"
+    index = {"leaf": 0, "intermediate": 1, "root": 2}[role]
+    for chain in (result["supplied_chain"], result["verified_path"]):
+        assert [c["expires_soon"] for c in chain] == [i == index for i in range(3)]
+        assert chain[index]["validity"] == "current"
+        assert chain[index]["expires_in_days"] == 5
+    notices = [f for f in result["findings"] if f.get("code") == "expires_soon"]
+    assert len(notices) == 1
+    assert notices[0]["severity"] == "warning"
+    assert notices[0]["sha256"] == result["supplied_chain"][index]["sha256"]
+    assert "expires in 5 days" in notices[0]["message"]
+
+
+def test_trust_bundle_only_expiring_root_gets_notice(pki, tmp_path):
+    root = _certificate(
+        pki.root.subject,
+        pki.root_key,
+        pki.root.subject,
+        pki.root_key,
+        ca=True,
+        not_after=datetime.now(UTC) + timedelta(days=5),
+    )
+    bundle = tmp_path / "expiry-root-only.pem"
+    bundle.write_bytes(root.public_bytes(serialization.Encoding.PEM))
+    result = analyze_chain(
+        "www.example.org", [_der(pki.leaf), _der(pki.intermediate)], str(bundle)
+    )
+    assert result["validation"]["status"] == "valid"
+    notices = [f for f in result["findings"] if f.get("code") == "expires_soon"]
+    assert len(notices) == 1
+    assert notices[0]["sha256"] == result["verified_path"][-1]["sha256"]
+    assert result["verified_path"][-1]["source"] == "trust_store"
+
+
+def test_routine_renewal_and_expired_certificates_get_no_early_notice(pki):
+    current = analyze_chain(
+        "www.example.org", [_der(pki.leaf), _der(pki.intermediate)], pki.bundle
+    )
+    assert not any(f.get("code") == "expires_soon" for f in current["findings"])
+    expired = _certificate(
+        pki.leaf.subject,
+        pki.leaf_key,
+        pki.intermediate.subject,
+        pki.intermediate_key,
+        expired=True,
+    )
+    result = analyze_chain(
+        "www.example.org", [_der(expired), _der(pki.intermediate)], pki.bundle
+    )
+    assert result["validation"]["status"] == "invalid"
+    assert result["supplied_chain"][0]["validity"] == "expired"
+    assert result["supplied_chain"][0]["expires_soon"] is False
+    assert not any(f.get("code") == "expires_soon" for f in result["findings"])

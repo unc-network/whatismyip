@@ -63,6 +63,9 @@ the page and API. Enter a hostname or HTTPS URL; URL paths are ignored and port
 443 is the default. An explicit URL port can be any valid port from 1 to 65535.
 Each check observes one resolved address in the selected family, not every CDN
 endpoint. The service must accept direct TLS; STARTTLS upgrades are not tested.
+A spinner accompanies the running status, and the Check button stays disabled
+until completion, failure, or timeout. The status remains available to screen
+readers; the decorative spinner is hidden from them.
 
 Optional settings in `[tls_diagnostics]` retain these defaults when omitted:
 
@@ -74,6 +77,19 @@ Optional settings in `[tls_diagnostics]` retain these defaults when omitted:
 | `global_checks_per_minute` | `30` | Accepted checks per process, per minute |
 | `max_concurrent_checks` | `2` | Concurrent checks per process |
 | `ca_bundle` | `""` | Certifi by default; a PEM file path replaces it |
+
+## Search discovery
+
+When enabled, the public information page allows indexing and includes the site's
+standard canonical, social-preview, and WebApplication metadata. Off-campus
+visitors and search crawlers receive the explanation without diagnostic controls;
+checks still require a campus source address.
+
+The sitemap and robots file use `SERVER_URL`. The sitemap includes this page only
+when enabled, omits disabled or campus-only DNS Lookup pages, and excludes Site
+Statistics and APIs. Page-specific `lastmod` dates live in
+`whatismyip/templates/sitemap.xml`; update them for meaningful content or control
+changes, rather than setting every page to each build date.
 
 ## Usage statistics
 
@@ -96,7 +112,8 @@ data, or error messages. No unique-user or unique-site count is collected.
 ## Report behavior
 
 The report keeps results, affected certificates, policy dates, and next actions
-visible. Connection metadata, policy evidence, and raw constraints are expandable. The
+visible. Findings appear within the Certificate report summary and hide when
+there are none. Connection metadata, policy evidence, and raw constraints are expandable. The
 About section uses normal headings and paragraphs, matching DNS Lookup. Text exports retain these details.
 
 - **Server-supplied chain:** the certificates captured from one TLS handshake,
@@ -108,10 +125,17 @@ About section uses normal headings and paragraphs, matching DNS Lookup. Text exp
 - **Validation and findings:** cryptography's WebPKI server policy checks the
   hostname, dates, signatures, constraints, and relevant extensions. Findings
   appear when there is a specific issue or information such as a supplied root.
+  Severity labels use red for Issue, amber for Notice, and neutral styling for
+  Info; message text keeps its normal color.
   An ordering warning identifies a supplied issuer that does not immediately
   follow its child, using issuer names and signature verification. It can appear
   even when path validation succeeds; missing issuers and unused trailing
   certificates do not by themselves establish an ordering problem.
+  Currently valid certificates with seven days or less remaining get an amber
+  “Expires in X days” badge and a warning in findings and text exports. Expired
+  and not-yet-valid certificates remain red. Countdown days round up; the exact
+  seven-day threshold uses the server check time. Warnings do not change path
+  validation and are deduplicated across the two chain views.
   The default bundle is certifi; set `ca_bundle` to a local PEM path to replace
   it. This validation does not emulate every browser or OS.
 - **Certificate and connection details:** public keys, signatures, SANs, dates,

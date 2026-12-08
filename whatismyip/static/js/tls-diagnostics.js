@@ -64,6 +64,16 @@
     return policy.matches.concat(policy.recommendations || []);
   }
 
+  function dateStatus(cert) {
+    if (cert.validity === 'expired') return 'Expired';
+    if (cert.validity !== 'current') return 'Not yet valid';
+    if (cert.expires_soon) {
+      const days = cert.expires_in_days;
+      return days === 0 ? 'Expires today' : 'Expires in ' + days + (days === 1 ? ' day' : ' days');
+    }
+    return 'Dates current';
+  }
+
   function renderChain(id, chain, validated, policyMatches) {
     const list = document.getElementById(id);
     list.replaceChildren();
@@ -74,7 +84,7 @@
       const role = validated && index === chain.length - 1 ? 'Trust anchor' : index === 0 ? 'Website certificate' : 'CA certificate';
       body.append(element('div', (index + 1) + ' · ' + role, 'small text-muted mb-1'));
       body.append(element('h3', cert.label || cert.subject, 'h6 tls-break mb-2'));
-      body.append(badge(cert.validity === 'current' ? 'Dates current' : cert.validity === 'expired' ? 'Expired' : 'Not yet valid', cert.validity === 'current' ? 'success' : 'error'));
+      body.append(badge(dateStatus(cert), cert.validity !== 'current' ? 'error' : cert.expires_soon ? 'warning' : 'success'));
       policyMatches.forEach(function (match, matchIndex) {
         if (match.sha256 !== cert.sha256) return;
         const annotation = element('div', null, 'd-flex flex-wrap align-items-center gap-2 mt-2');
@@ -240,8 +250,9 @@
     findings.replaceChildren();
     data.findings.forEach(function (finding) {
       const item = element('li', null, 'mb-2');
-      item.append(element('strong', finding.severity === 'error' ? 'Issue: ' : finding.severity === 'warning' ? 'Notice: ' : 'Info: '));
-      item.append(document.createTextNode(finding.message));
+      const label = finding.severity === 'error' ? 'Issue:' : finding.severity === 'warning' ? 'Notice:' : 'Info:';
+      item.append(finding.severity === 'error' || finding.severity === 'warning' ? badge(label, finding.severity) : element('strong', label));
+      item.append(document.createTextNode(' ' + finding.message));
       findings.append(item);
     });
     document.getElementById('tls-validation-details').hidden = !data.validation.error;
@@ -296,6 +307,7 @@
           '   Issuer: ' + cert.issuer,
           '   Source: ' + cert.source,
           '   Valid: ' + cert.not_before + ' through ' + cert.not_after,
+          '   Date status: ' + dateStatus(cert),
           '   Public key: ' + cert.public_key,
           '   Signature: ' + signature(cert),
           '   SHA-256: ' + cert.sha256,
@@ -347,7 +359,9 @@
     form.setAttribute('aria-busy', 'true');
     results.hidden = true;
     lastResult = null;
-    status.textContent = 'Checking the website certificate and trust path…';
+    const spinner = element('i', null, 'fa-solid fa-spinner fa-spin me-1');
+    spinner.setAttribute('aria-hidden', 'true');
+    status.replaceChildren(spinner, document.createTextNode('Checking the website certificate and trust path…'));
     const controller = new AbortController();
     const timer = setTimeout(function () { controller.abort(); }, 20000);
     try {

@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 
 {% block title %}Frequently Asked Questions — What Is My IP? | UNC Chapel Hill ITS{% endblock %}
-{% block meta_description %}Common questions about the UNC campus IP address diagnostic tool: campus VPN detection, DNS security filtering, IPv4 vs IPv6, off-campus access, and API usage.{% endblock %}
-{% block meta_keywords %}IP address FAQ, campus network help, UNC VPN, DNS security, IPv4, IPv6, network diagnostics, What Is My IP{% endblock %}
+{% block meta_description %}Common questions about the campus diagnostic tool: IP addresses, VPN, connectivity and speed tests, reports{% if dns_lookup_enabled %}, DNS Lookup{% endif %}{% if tls_diagnostics_enabled %}, TLS certificate diagnostics{% endif %}, and API usage.{% endblock %}
+{% block meta_keywords %}IP address FAQ, campus network help, UNC VPN, DNS security, IPv4, IPv6, network diagnostics, connectivity tests, speed test, What Is My IP{% if dns_lookup_enabled %}, DNS Lookup{% endif %}{% if tls_diagnostics_enabled %}, TLS certificates, certificate chains{% endif %}{% endblock %}
 {% block og_title %}Frequently Asked Questions — What Is My IP? | UNC Chapel Hill ITS{% endblock %}
-{% block og_description %}Common questions about the UNC campus IP address diagnostic tool: campus VPN detection, DNS security filtering, IPv4 vs IPv6, off-campus access, and API usage.{% endblock %}
+{% block og_description %}Common questions about the campus diagnostic tool: IP addresses, VPN, connectivity and speed tests, reports{% if dns_lookup_enabled %}, DNS Lookup{% endif %}{% if tls_diagnostics_enabled %}, TLS certificate diagnostics{% endif %}, and API usage.{% endblock %}
 {% block og_url %}{{ site_url }}/faq{% endblock %}
 {% block twitter_title %}Frequently Asked Questions — What Is My IP? | UNC Chapel Hill ITS{% endblock %}
-{% block twitter_description %}Common questions about the UNC campus IP address diagnostic tool: VPN detection, DNS security filtering, IPv4 vs IPv6, and more.{% endblock %}
+{% block twitter_description %}Common questions about the campus diagnostic tool: IP addresses, VPN, connectivity and speed tests, reports{% if dns_lookup_enabled %}, DNS Lookup{% endif %}{% if tls_diagnostics_enabled %}, TLS certificate diagnostics{% endif %}, and API usage.{% endblock %}
 
 {% block structured_data %}
 <script type="application/ld+json">
@@ -84,7 +84,7 @@
       "name": "Does this site contact any external services?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Your browser contacts up to three external services as part of the diagnostic checks. First, ip-api.com is contacted to identify your internet DNS provider and EDNS client subnet. Second, ipify.org is contacted to check what IPv4 address internet servers see for your connection, which is compared against the campus-detected address to identify split-tunnel VPN or campus NAT scenarios. Third, if campus DNS security is configured, your browser attempts to reach a known test domain to determine whether filtering is active. In all cases your IP address is visible to any internet service you contact, so these checks do not expose anything beyond what is inherent to browsing the web. No data from these checks is sent back to UNC servers beyond the aggregate filtering result."
+        "text": "Yes. The home page uses ip-api.com for IP, geolocation, and DNS information and ipify.org for the external IPv4 comparison. Maps load content from the selected map provider. Connectivity tests send requests from your browser to the listed sites; Speed Test uses Ookla. DNS lookups and certificate checks, when enabled, run from the application server. Services see the address of the browser or server making the connection. Server-side IP information lookups also submit the IP address being checked."
       }
     },
     {
@@ -92,7 +92,7 @@
       "name": "Is my IP address being stored or tracked?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "This tool does not log or store your IP address. Site statistics track only aggregate counts — such as how many visits came from IPv4 vs. IPv6, or what general region visitors came from — but individual IP addresses are never written to disk. No cookies are used for tracking."
+        "text": "Usage data consists of counts and classifications, such as protocol, campus status, and general geographic region. These usage records do not contain raw client IP addresses. Application and webserver logs can contain request IP addresses for operations and troubleshooting. This application does not set tracking cookies."
       }
     },
     {
@@ -129,18 +129,18 @@
     },
     {
       "@type": "Question",
-      "name": "What is the difference between Internet provider and Organization in the site statistics?",
+      "name": "Why do Internet provider and Organization sometimes look like duplicates?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Internet provider is the company that sells you internet access — the legal business name registered as the owner of your IP address range. Organization is the entity registered as the operator of your specific IP address block. For home users these are often the same or closely related (such as a brand name vs. the parent company). For universities and businesses that manage their own IP allocations, the organization is typically the institution itself."
+        "text": "Both fields describe who is associated with your IP address, but they identify different roles: Internet provider identifies the Internet service provider or network operator associated with the address. Organization identifies the organization associated with the specific IP address block. This may be a company, brand, subsidiary, university, or other institution. The names often match because the provider also operates the address block. Sometimes they show related names, such as Charter Communications and Spectrum. On campus or a business network, Organization may identify the institution or company."
       }
     },
     {
       "@type": "Question",
-      "name": "Can I query information about different IP addresses?",
+      "name": "Can I look up another device's campus network details?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. For security reasons, this tool only displays information about the client device communicating with it."
+        "text": "The home page only displays information about your own client device. It does not expose another device's campus network or NAC details."
       }
     },
     {
@@ -150,7 +150,91 @@
         "@type": "Answer",
         "text": "This application is intended for browser-based use, but it is powered by an API that can be accessed directly at /hostinfo for dual stack detection. The endpoint is rate-limited to protect the diagnostic service and its external data providers. Automated clients should cache responses, avoid frequent polling, and honor the Retry-After header when receiving HTTP 429. API responses, data structures, and limits may change over time without notice."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "What does the Connectivity page test?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The Connectivity page checks whether your browser can reach the listed campus and Internet resources from your current connection. Tests run automatically when the page loads; use Run Again after changing networks or connecting to the VPN. Reachable means the browser completed a web request. The test does not verify the page content, application health, or whether a login will succeed."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does an Unreachable or Timed out result mean a site is down?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "These results show that your browser could not complete the request during the check. Possible causes include DNS, VPN or firewall rules, browser extensions, a certificate problem, or the remote service. Try Run Again, open the site directly, and compare results from another connection. Check any service-status information shown on the page. A failed check alone cannot identify where the problem is."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How can I get a more useful speed-test comparison?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use the same test server for each comparison, pause large downloads or uploads, and repeat the test. A wired connection helps separate Internet performance from Wi-Fi signal or interference problems. Keep the VPN state consistent when comparing results. Wi-Fi, VPN routing, network congestion, the test server, and other traffic can all affect the result; a speed test does not measure every campus application."
+      }
     }
+    {% if dns_lookup_enabled %},
+    {
+      "@type": "Question",
+      "name": "What does DNS Lookup compare?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "DNS Lookup asks the configured campus and Internet DNS resolvers the same question and compares their answers. These queries run from the application server, rather than using the DNS settings on your device. Campus answers may require a campus or VPN connection. If you see only the Internet view, connect to campus or the campus VPN and try again. Some deployments restrict the entire lookup page to campus clients."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why are campus and Internet DNS answers different?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A hostname can intentionally have different answers inside and outside campus, such as a private address for an internal service. DNS filtering, cached answers, or a recent DNS change can also cause differences. Different answers do not automatically indicate a problem. TTL values are the remaining cache lifetimes, in seconds, reported by each resolver. TTLs can differ even when the records match. Your browser may see another result if it uses a different resolver, cached answer, or secure DNS service."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which DNS record type should I choose?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use A for IPv4 addresses or AAAA for IPv6 addresses. CNAME shows aliases, MX shows mail servers, TXT shows text records often used for verification, and PTR looks up a name from an IP address. NS and SOA show nameserver and DNS zone information. Looking up an AAAA record does not require an outbound IPv6 connection to the website. It asks DNS for the IPv6 address; it does not test whether that address is reachable."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How can I share DNS lookup results?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "After a lookup, use Share to copy a query link, copy the results as text, copy a result image, or download the image. Text and images capture the displayed results and are useful when asking for help. A query link runs a new lookup when opened; it does not retrieve a saved result. Answers can change, and access to campus answers still depends on the recipient's connection."
+      }
+    }
+    {% endif %}
+    {% if tls_diagnostics_enabled %},
+    {
+      "@type": "Question",
+      "name": "Who can use TLS Certificate Diagnostics?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Campus and campus VPN users can check internal and public HTTPS sites. Off-campus visitors can read the page, but cannot run checks. Checks use the application server's DNS and network routes, so results can differ from your device. IPv6 checking is available only when enabled for a server with outbound IPv6 connectivity."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What does the certificate report show?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The report compares the certificates a server sends with the trust path built by the checker. It shows hostname coverage, expiration dates, key and signature algorithms, chain findings, and published browser CA policy notices. Currently valid certificates with seven days or less remaining get an amber expiration warning. Expired and not-yet-valid certificates are red. You can copy or download the report; submitted hostnames and certificates are not saved by the application. Usage statistics retain aggregate counts and outcomes."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does a valid trust path guarantee that a browser will accept the site?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A valid trust path means the checker validated the website certificate using its configured trust bundle at the time of the check. Your browser or operating system may use different trust settings or build a different path. A valid path can still have findings about the supplied chain. Browser policy notices are advisory and can depend on product versions and timestamp cutoffs. Certificate revocation and transparency-log signatures are not verified. Use the report to guide troubleshooting and discussions with your certificate provider."
+      }
+    }
+    {% endif %}
   ]
 }
 </script>
@@ -324,6 +408,192 @@
           </div>
         </div>
 
+        <h2 class="faq-section-label text-info">Connectivity &amp; speed tests</h2>
+
+        <div class="accordion-item faq-accent-info">
+          <h3 class="accordion-header" id="faq-connectivity-test-heading">
+            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-connectivity-test" aria-expanded="false" aria-controls="faq-connectivity-test">
+              <i class="fa-solid fa-globe text-info me-2" aria-hidden="true"></i>
+              What does the Connectivity page test?
+            </button>
+          </h3>
+          <div id="faq-connectivity-test" class="accordion-collapse collapse" aria-labelledby="faq-connectivity-test-heading">
+            <div class="accordion-body">
+              <p>The Connectivity page checks whether your browser can reach the listed campus and Internet resources from your current connection. Tests run automatically when the page loads; use Run Again after changing networks or connecting to the VPN.</p>
+              <p>Reachable means the browser completed a web request. The test does not verify the page content, application health, or whether a login will succeed.</p>
+              <p class="mb-0"><a href="{{ url_for('pages.connectivity') }}">Open Connectivity Tests</a>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="accordion-item faq-accent-info">
+          <h3 class="accordion-header" id="faq-connectivity-result-heading">
+            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-connectivity-result" aria-expanded="false" aria-controls="faq-connectivity-result">
+              <i class="fa-solid fa-triangle-exclamation text-info me-2" aria-hidden="true"></i>
+              Does an Unreachable or Timed out result mean a site is down?
+            </button>
+          </h3>
+          <div id="faq-connectivity-result" class="accordion-collapse collapse" aria-labelledby="faq-connectivity-result-heading">
+            <div class="accordion-body">
+              <p>These results show that your browser could not complete the request during the check. Possible causes include DNS, VPN or firewall rules, browser extensions, a certificate problem, or the remote service.</p>
+              <p class="mb-0">Try Run Again, open the site directly, and compare results from another connection. Check any service-status information shown on the page. A failed check alone cannot identify where the problem is.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="accordion-item faq-accent-info">
+          <h3 class="accordion-header" id="faq-speedtest-heading">
+            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-speedtest" aria-expanded="false" aria-controls="faq-speedtest">
+              <i class="fa-solid fa-gauge-high text-info me-2" aria-hidden="true"></i>
+              How does the speed test on this site work?
+            </button>
+          </h3>
+          <div id="faq-speedtest" class="accordion-collapse collapse" aria-labelledby="faq-speedtest-heading">
+            <div class="accordion-body">
+              <p>The speed test embedded on this site uses <a href="https://www.ookla.com/">Ookla Speedtest Custom</a>, the same technology behind Speedtest.net.
+                It measures your download speed, upload speed, and latency by transferring data between your device and a test server.
+              </p>
+              <p>By default, Ookla selects the closest available server. To measure your connection specifically to the UNC campus network,
+                manually select <b>UNC Chapel Hill</b> from the server list within the widget, or use the
+                <a href="https://www.speedtest.net/server/14774">UNC Chapel Hill server</a> directly on Speedtest.net.
+              </p>
+              <p class="mb-0">Speed test results reflect your connection to that specific server at that moment — network congestion,
+                Wi-Fi signal strength, and VPN overhead can all affect the numbers.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="accordion-item faq-accent-info">
+          <h3 class="accordion-header" id="faq-speed-compare-heading">
+            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-speed-compare" aria-expanded="false" aria-controls="faq-speed-compare">
+              <i class="fa-solid fa-gauge-high text-info me-2" aria-hidden="true"></i>
+              How can I get a more useful speed-test comparison?
+            </button>
+          </h3>
+          <div id="faq-speed-compare" class="accordion-collapse collapse" aria-labelledby="faq-speed-compare-heading">
+            <div class="accordion-body">
+              <p>Use the same test server for each comparison, pause large downloads or uploads, and repeat the test. A wired connection helps separate Internet performance from Wi-Fi signal or interference problems.</p>
+              <p>Keep the VPN state consistent when comparing results. Wi-Fi, VPN routing, network congestion, the test server, and other traffic can all affect the result; a speed test does not measure every campus application.</p>
+              <p class="mb-0"><a href="{{ url_for('pages.speedtest') }}">Open Speed Test</a>.</p>
+            </div>
+          </div>
+        </div>
+
+        {% if dns_lookup_enabled %}
+        <h2 class="faq-section-label text-primary">DNS Lookup</h2>
+
+        <div class="accordion-item faq-accent-primary">
+          <h3 class="accordion-header" id="faq-lookup-compare-heading">
+            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-lookup-compare" aria-expanded="false" aria-controls="faq-lookup-compare">
+              <i class="fa-solid fa-magnifying-glass text-primary me-2" aria-hidden="true"></i>
+              What does DNS Lookup compare?
+            </button>
+          </h3>
+          <div id="faq-lookup-compare" class="accordion-collapse collapse" aria-labelledby="faq-lookup-compare-heading">
+            <div class="accordion-body">
+              <p>DNS Lookup asks the configured campus and Internet DNS resolvers the same question and compares their answers. These queries run from the application server, rather than using the DNS settings on your device.</p>
+              <p>Campus answers may require a campus or VPN connection. If you see only the Internet view, connect to campus or the campus VPN and try again. Some deployments restrict the entire lookup page to campus clients.</p>
+              <p class="mb-0"><a href="{{ url_for('pages.dns_lookup') }}">Open DNS Lookup</a>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="accordion-item faq-accent-primary">
+          <h3 class="accordion-header" id="faq-lookup-difference-heading">
+            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-lookup-difference" aria-expanded="false" aria-controls="faq-lookup-difference">
+              <i class="fa-solid fa-code-compare text-primary me-2" aria-hidden="true"></i>
+              Why are campus and Internet DNS answers different?
+            </button>
+          </h3>
+          <div id="faq-lookup-difference" class="accordion-collapse collapse" aria-labelledby="faq-lookup-difference-heading">
+            <div class="accordion-body">
+              <p>A hostname can intentionally have different answers inside and outside campus, such as a private address for an internal service. DNS filtering, cached answers, or a recent DNS change can also cause differences. Different answers do not automatically indicate a problem.</p>
+              <p class="mb-0">TTL values are the remaining cache lifetimes, in seconds, reported by each resolver. TTLs can differ even when the records match. Your browser may see another result if it uses a different resolver, cached answer, or secure DNS service.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="accordion-item faq-accent-primary">
+          <h3 class="accordion-header" id="faq-lookup-records-heading">
+            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-lookup-records" aria-expanded="false" aria-controls="faq-lookup-records">
+              <i class="fa-solid fa-list text-primary me-2" aria-hidden="true"></i>
+              Which DNS record type should I choose?
+            </button>
+          </h3>
+          <div id="faq-lookup-records" class="accordion-collapse collapse" aria-labelledby="faq-lookup-records-heading">
+            <div class="accordion-body">
+              <p>Use A for IPv4 addresses or AAAA for IPv6 addresses. CNAME shows aliases, MX shows mail servers, TXT shows text records often used for verification, and PTR looks up a name from an IP address. NS and SOA show nameserver and DNS zone information.</p>
+              <p class="mb-0">Looking up an AAAA record does not require an outbound IPv6 connection to the website. It asks DNS for the IPv6 address; it does not test whether that address is reachable.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="accordion-item faq-accent-primary">
+          <h3 class="accordion-header" id="faq-lookup-sharing-heading">
+            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-lookup-sharing" aria-expanded="false" aria-controls="faq-lookup-sharing">
+              <i class="fa-solid fa-share-nodes text-primary me-2" aria-hidden="true"></i>
+              How can I share DNS lookup results?
+            </button>
+          </h3>
+          <div id="faq-lookup-sharing" class="accordion-collapse collapse" aria-labelledby="faq-lookup-sharing-heading">
+            <div class="accordion-body">
+              <p>After a lookup, use Share to copy a query link, copy the results as text, copy a result image, or download the image. Text and images capture the displayed results and are useful when asking for help.</p>
+              <p class="mb-0">A query link runs a new lookup when opened; it does not retrieve a saved result. Answers can change, and access to campus answers still depends on the recipient's connection.</p>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if tls_diagnostics_enabled %}
+        <h2 class="faq-section-label text-primary">Certificates</h2>
+
+        <div class="accordion-item faq-accent-primary">
+          <h3 class="accordion-header" id="faq-tls-access-heading">
+            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-tls-access" aria-expanded="false" aria-controls="faq-tls-access">
+              <i class="fa-solid fa-certificate text-primary me-2" aria-hidden="true"></i>
+              Who can use TLS Certificate Diagnostics?
+            </button>
+          </h3>
+          <div id="faq-tls-access" class="accordion-collapse collapse" aria-labelledby="faq-tls-access-heading">
+            <div class="accordion-body">
+              <p>Campus and campus VPN users can check internal and public HTTPS sites. Off-campus visitors can read the page, but cannot run checks.</p>
+              <p>Checks use the application server's DNS and network routes, so results can differ from your device. IPv6 checking is available only when enabled for a server with outbound IPv6 connectivity.</p>
+              <p class="mb-0"><a href="{{ url_for('tls.page') }}">Open TLS Certificate Diagnostics</a>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="accordion-item faq-accent-primary">
+          <h3 class="accordion-header" id="faq-tls-report-heading">
+            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-tls-report" aria-expanded="false" aria-controls="faq-tls-report">
+              <i class="fa-solid fa-certificate text-primary me-2" aria-hidden="true"></i>
+              What does the certificate report show?
+            </button>
+          </h3>
+          <div id="faq-tls-report" class="accordion-collapse collapse" aria-labelledby="faq-tls-report-heading">
+            <div class="accordion-body">
+              <p>The report compares the certificates a server sends with the trust path built by the checker. It shows hostname coverage, expiration dates, key and signature algorithms, chain findings, and published browser CA policy notices.</p>
+              <p class="mb-0">Currently valid certificates with seven days or less remaining get an amber expiration warning. Expired and not-yet-valid certificates are red. You can copy or download the report; submitted hostnames and certificates are not saved by the application. Usage statistics retain aggregate counts and outcomes.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="accordion-item faq-accent-primary">
+          <h3 class="accordion-header" id="faq-tls-trust-heading">
+            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-tls-trust" aria-expanded="false" aria-controls="faq-tls-trust">
+              <i class="fa-solid fa-certificate text-primary me-2" aria-hidden="true"></i>
+              Does a valid trust path guarantee that a browser will accept the site?
+            </button>
+          </h3>
+          <div id="faq-tls-trust" class="accordion-collapse collapse" aria-labelledby="faq-tls-trust-heading">
+            <div class="accordion-body">
+              <p>A valid trust path means the checker validated the website certificate using its configured trust bundle at the time of the check. Your browser or operating system may use different trust settings or build a different path. A valid path can still have findings about the supplied chain.</p>
+              <p class="mb-0">Browser policy notices are advisory and can depend on product versions and timestamp cutoffs. Certificate revocation and transparency-log signatures are not verified. Use the report to guide troubleshooting and discussions with your certificate provider.</p>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
         <h2 class="faq-section-label text-warning">Privacy &amp; location</h2>
 
         <div class="accordion-item faq-accent-warning">
@@ -335,7 +605,8 @@
           </h3>
           <div id="faq-privacy" class="accordion-collapse collapse" aria-labelledby="faq-privacy-heading">
             <div class="accordion-body">
-              <p class="mb-0">This tool does not log or store your IP address. Site statistics track only aggregate counts — such as how many visits came from IPv4 vs. IPv6, or what general region visitors came from — but individual IP addresses are never written to disk. No cookies are used for tracking.</p>
+              <p>Usage data consists of counts and classifications, such as protocol, campus status, and general geographic region. These usage records do not contain raw client IP addresses.</p>
+              <p class="mb-0">Application and webserver logs can contain request IP addresses for operations and troubleshooting. This application does not set tracking cookies.</p>
             </div>
           </div>
         </div>
@@ -349,13 +620,8 @@
           </h3>
           <div id="faq-external-service" class="accordion-collapse collapse" aria-labelledby="faq-external-service-heading">
             <div class="accordion-body">
-              <p>Yes. Your browser contacts up to three external services as part of the diagnostic checks:</p>
-              <ul class="mb-3">
-                <li><a href="https://ip-api.com/">ip-api.com</a> — identifies your internet DNS provider and EDNS client subnet as part of the DNS information test.</li>
-                <li><a href="https://www.ipify.org/">ipify.org</a> — checks what IPv4 address internet servers see for your connection. This is compared against the campus-detected address to identify split-tunnel VPN or campus NAT scenarios.</li>
-                <li>A configured test domain — if DNS security filtering is enabled, your browser attempts to reach a known test domain to determine whether filtering is active.</li>
-              </ul>
-              <p class="mb-0">In all cases your IP address is visible to any internet service you contact, so these checks do not expose anything beyond what is inherent to browsing the web. No data from these checks is sent back to UNC servers beyond the aggregate filtering result.</p>
+              <p>Yes. The home page uses ip-api.com for IP, geolocation, and DNS information and ipify.org for the external IPv4 comparison. Maps load content from the selected map provider. Connectivity tests send requests from your browser to the listed sites; Speed Test uses Ookla.</p>
+              <p class="mb-0">DNS lookups and certificate checks, when enabled, run from the application server. Services see the address of the browser or server making the connection. Server-side IP information lookups also submit the IP address being checked.</p>
             </div>
           </div>
         </div>
@@ -410,42 +676,20 @@
         </div>
 
         <div class="accordion-item faq-accent-info">
-          <h3 class="accordion-header" id="faq-speedtest-heading">
-            <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-speedtest" aria-expanded="false" aria-controls="faq-speedtest">
-              <i class="fa-solid fa-gauge-high text-info me-2" aria-hidden="true"></i>
-              How does the speed test on this site work?
-            </button>
-          </h3>
-          <div id="faq-speedtest" class="accordion-collapse collapse" aria-labelledby="faq-speedtest-heading">
-            <div class="accordion-body">
-              <p>The speed test embedded on this site uses <a href="https://www.ookla.com/">Ookla Speedtest Custom</a>, the same technology behind Speedtest.net.
-                It measures your download speed, upload speed, and latency by transferring data between your device and a test server.
-              </p>
-              <p>By default, Ookla selects the closest available server. To measure your connection specifically to the UNC campus network,
-                manually select <b>UNC Chapel Hill</b> from the server list within the widget, or use the
-                <a href="https://www.speedtest.net/server/14774">UNC Chapel Hill server</a> directly on Speedtest.net.
-              </p>
-              <p class="mb-0">Speed test results reflect your connection to that specific server at that moment — network congestion,
-                Wi-Fi signal strength, and VPN overhead can all affect the numbers.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="accordion-item faq-accent-info">
           <h3 class="accordion-header" id="faq-isp-org-heading">
             <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-isp-org" aria-expanded="false" aria-controls="faq-isp-org">
               <i class="fa-solid fa-sitemap text-info me-2" aria-hidden="true"></i>
-              What is the difference between Internet provider and Organization in the site statistics?
+              Why do Internet provider and Organization sometimes look like duplicates?
             </button>
           </h3>
           <div id="faq-isp-org" class="accordion-collapse collapse" aria-labelledby="faq-isp-org-heading">
             <div class="accordion-body">
-              <p>Both come from geolocation data associated with your IP address, but they describe different things:</p>
+              <p>Both fields describe who is associated with your IP address, but they identify different roles:</p>
               <ul class="mb-3">
-                <li><b>Internet provider</b> is the company that sells you internet access — the legal business name registered as the owner of your IP address range. Examples: "Charter Communications", "Comcast Cable Communications LLC", "AT&T Enterprises LLC".</li>
-                <li><b>Organization</b> is the entity registered as the operator of your specific IP address block with the regional internet registry. For home users this is often a brand or subsidiary name (e.g., "Spectrum" is Charter's consumer brand). For universities, businesses, and enterprises that manage their own IP allocations, it is typically the institution itself — for example, a UNC campus device would show "University of North Carolina at Chapel Hill" as the organization.</li>
+                <li><b>Internet provider</b> identifies the Internet service provider or network operator associated with the address.</li>
+                <li><b>Organization</b> identifies the organization associated with the specific IP address block. This may be a company, brand, subsidiary, university, or other institution.</li>
               </ul>
-              <p class="mb-0">The two fields are often the same or closely related for residential connections, but can differ significantly for business and campus users.</p>
+              <p class="mb-0">The names often match because the provider also operates the address block. Sometimes they show related names, such as Charter Communications and Spectrum. On campus or a business network, Organization may identify the institution or company.</p>
             </div>
           </div>
         </div>
@@ -454,12 +698,12 @@
           <h3 class="accordion-header" id="faq-query-heading">
             <button class="accordion-button collapsed" type="button" data-mdb-collapse-init data-mdb-target="#faq-query" aria-expanded="false" aria-controls="faq-query">
               <i class="fa-solid fa-ban text-info me-2" aria-hidden="true"></i>
-              Can I query information about different IP addresses?
+              Can I look up another device's campus network details?
             </button>
           </h3>
           <div id="faq-query" class="accordion-collapse collapse" aria-labelledby="faq-query-heading">
             <div class="accordion-body">
-              <p class="mb-0">No. For security reasons, this tool only displays information about the client device communicating with it.</p>
+              <p class="mb-0">The home page only displays information about your own client device. It does not expose another device's campus network or NAC details.</p>
             </div>
           </div>
         </div>

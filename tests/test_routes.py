@@ -105,7 +105,12 @@ def test_dns_result_records_server_derived_campus_status(app, client, monkeypatc
     assert row == (1,)
 
 
-def test_sitemap_includes_core_pages(client):
+def test_sitemap_includes_core_pages(app, client):
+    app.config.update(
+        SERVER_URL="https://whatismyip.unc.edu",
+        DNS_LOOKUP_ENABLED=True,
+        DNS_LOOKUP_PAGE_CAMPUS_ONLY=False,
+    )
     response = client.get("/sitemap.xml")
 
     assert response.status_code == 200
