@@ -26,23 +26,26 @@
       <div class="card-body">
         <h2 id="tls-check-heading" class="card-title h5 mb-3">Check a website</h2>
         <form id="tls-form" data-endpoint="{{ url_for('tls.check') }}">
+          {% if not tls_ipv6_enabled %}<input type="hidden" id="tls-family" value="ipv4">{% endif %}
           <div class="row g-3 align-items-start">
-            <div class="col-md-7">
+            <div class="col-md-{{ 7 if tls_ipv6_enabled else 10 }}">
               <label class="form-label fw-semibold" for="tls-hostname">Hostname or HTTPS URL</label>
               <input class="form-control" id="tls-hostname" type="text" maxlength="2048" placeholder="www.example.org" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="tls-hostname-help">
-              <div class="form-text" id="tls-hostname-help">Internal campus hostnames are supported. HTTPS defaults to port 443; include :port for a custom service. URL paths are ignored.</div>
+              <div class="form-text" id="tls-hostname-help">Internal campus hostnames are supported. HTTPS defaults to port 443; include :port for a custom service. URL paths are ignored.{% if not tls_ipv6_enabled %}<span class="d-block">Checks use IPv4. IPv6 checks are not enabled on this server.</span>{% endif %}</div>
             </div>
+            {% if tls_ipv6_enabled %}
             <div class="col-md-3">
               <label class="form-label fw-semibold" for="tls-family">Connection</label>
               <div class="site-select-wrap">
-                <select class="form-select" id="tls-family">
+                <select class="form-select" id="tls-family" aria-describedby="tls-family-help">
                   <option value="ipv4">IPv4</option>
                   <option value="ipv6">IPv6</option>
                 </select>
                 <i class="fa-solid fa-chevron-down site-select-icon" aria-hidden="true"></i>
               </div>
-              <div class="form-text">One resolved address per check.</div>
+              <div class="form-text" id="tls-family-help">One resolved address per check.</div>
             </div>
+            {% endif %}
             <div class="col-md-2 d-grid">
               <span class="form-label fw-semibold invisible d-none d-md-block" aria-hidden="true">Action</span>
               <button class="btn btn-primary px-3 text-nowrap" type="submit" id="tls-submit"><i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i>Check</button>

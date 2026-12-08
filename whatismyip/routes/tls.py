@@ -130,6 +130,9 @@ def page() -> Response:
             "tls_diagnostics.html",
             tls_script_version=script_version,
             can_check=_allowed(),
+            tls_ipv6_enabled=current_app.config.get(
+                "TLS_DIAGNOSTICS_IPV6_ENABLED", False
+            ),
             vpn_install_url=current_app.config.get("VPN_INSTALL_URL", ""),
         )
     )
@@ -160,6 +163,16 @@ def check() -> Response:
             raise DiagnosticError("Select IPv4 or IPv6.")
     except DiagnosticError as exc:
         return _json({"error": str(exc)}, 400)
+
+    if family == "ipv6" and not current_app.config.get(
+        "TLS_DIAGNOSTICS_IPV6_ENABLED", False
+    ):
+        return _json(
+            {
+                "error": "IPv6 certificate checks are not enabled on this server. Choose IPv4."
+            },
+            422,
+        )
 
     limiter = current_app.extensions["tls_diagnostics_limiter"]
     if not limiter.acquire(

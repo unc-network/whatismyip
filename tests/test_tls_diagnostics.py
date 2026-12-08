@@ -1,5 +1,6 @@
 """Campus access, certificate-policy, and socket-boundary regression tests."""
 
+import errno
 import ipaddress
 import sqlite3
 import ssl
@@ -446,6 +447,7 @@ def app(tmp_path):
     # Local operational settings must not alter these default-policy tests.
     app.config.update(
         TLS_DIAGNOSTICS_ENABLED=True,
+        TLS_DIAGNOSTICS_IPV6_ENABLED=True,
         CAMPUS_NETWORKS=[
             ipaddress.ip_network("192.0.2.0/24"),
             ipaddress.ip_network("2001:db8:1::/48"),
@@ -1268,3 +1270,121 @@ def test_missing_issuer_and_unused_trailing_certificates_do_not_imply_order(pki)
     )
     assert result["validation"]["status"] == "valid"
     assert not any(f.get("code") == "chain_order" for f in result["findings"])
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_ipv6_selector_reflects_server_configuration(app, enabled):
+    app.config["TLS_DIAGNOSTICS_IPV6_ENABLED"] = enabled
+    response = app.test_client().get("/tls-diagnostics")
+    assert response.status_code == 200
+    assert response.data.count(b'id="tls-family"') == 1
+    if enabled:
+        assert b'aria-describedby="tls-family-help"' in response.data
+        assert b'<option value="ipv6">IPv6</option>' in response.data
+        assert b"IPv6 checks are not enabled" not in response.data
+    else:
+        assert b'<select class="form-select" id="tls-family"' not in response.data
+        assert b'<input type="hidden" id="tls-family" value="ipv4">' in response.data
+        assert (
+            b"Checks use IPv4. IPv6 checks are not enabled on this server."
+            in response.data
+        )
+        assert b'class="col-md-10"' in response.data
+
+
+def test_disabled_ipv6_requests_stop_before_dns_slots_and_metrics(app, monkeypatch):
+    import whatismyip.tls_diagnostics as tls
+
+    app.config["TLS_DIAGNOSTICS_IPV6_ENABLED"] = False
+    monkeypatch.setattr(
+        tls.dns.resolver.Resolver,
+        "resolve",
+        lambda *args, **kwargs: pytest.fail("Disabled IPv6 request reached DNS"),
+    )
+    response = app.test_client().post(
+        "/api/tls-diagnostics", json={"hostname": "www.example.org", "family": "ipv6"}
+    )
+    assert response.status_code == 422
+    assert response.json == {
+        "error": "IPv6 certificate checks are not enabled on this server. Choose IPv4."
+    }
+    assert response.cache_control.no_store
+    limiter = app.extensions["tls_diagnostics_limiter"]
+    assert limiter.inflight == 0
+    assert not limiter.global_checks
+    with sqlite3.connect(app.config["METRICS_DB_PATH"]) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM metrics_events").fetchone()[0] == 0
+
+
+def test_ipv6_clients_can_run_ipv4_checks_with_ipv6_egress_disabled(app, monkeypatch):
+    import whatismyip.routes.tls as routes
+
+    app.config["TLS_DIAGNOSTICS_IPV6_ENABLED"] = False
+    calls = []
+    monkeypatch.setattr(
+        routes,
+        "inspect_certificate",
+        lambda *args: calls.append(args) or {"validation": {"status": "valid"}},
+    )
+    response = app.test_client().post(
+        "/api/tls-diagnostics",
+        json={"hostname": "www.example.org", "family": "ipv4"},
+        environ_overrides={"REMOTE_ADDR": "2001:db8:1::10"},
+    )
+    assert response.status_code == 200
+    assert len(calls) == 1
+    assert calls[0][1] == "ipv4"
+
+
+@pytest.mark.parametrize(
+    "configured,expected", [(None, False), (False, False), (True, True)]
+)
+def test_ipv6_egress_config_is_opt_in(tmp_path, monkeypatch, configured, expected):
+    import whatismyip.site_config as config
+
+    path = tmp_path / "config.toml"
+    text = "[tls_diagnostics]\nenabled = true\n"
+    if configured is not None:
+        text += "ipv6_enabled = " + str(configured).lower() + "\n"
+    path.write_text(text)
+    monkeypatch.setattr(config, "SITE_CONFIG_PATH", str(path))
+    app = create_app(
+        {"TESTING": True, "METRICS_DB_PATH": str(tmp_path / "metrics.sqlite3")}
+    )
+    assert app.config["TLS_DIAGNOSTICS_IPV6_ENABLED"] is expected
+
+
+@pytest.mark.parametrize(
+    "family,error_number,message",
+    [
+        ("ipv6", errno.ENETUNREACH, "no IPV6 route to this site. Choose IPv4."),
+        ("ipv6", errno.EAFNOSUPPORT, "cannot make an IPv6 connection. Choose IPv4."),
+        ("ipv6", errno.EPROTONOSUPPORT, "cannot make an IPv6 connection. Choose IPv4."),
+        ("ipv6", errno.EADDRNOTAVAIL, "cannot make an IPv6 connection. Choose IPv4."),
+        ("ipv4", errno.ENETUNREACH, "no IPV4 route to this site."),
+        ("ipv6", errno.ECONNREFUSED, "could not connect to this site's HTTPS service."),
+    ],
+)
+def test_connection_errors_describe_server_egress_without_fallback(
+    monkeypatch, family, error_number, message
+):
+    import whatismyip.tls_diagnostics as tls
+
+    calls = []
+    monkeypatch.setattr(
+        tls,
+        "resolve_target",
+        lambda *args: "2001:db8::10" if family == "ipv6" else "192.0.2.10",
+    )
+
+    def observe(*args):
+        calls.append(args)
+        raise OSError(error_number, "Low-level environment details")
+
+    monkeypatch.setattr(tls, "observe_tls", observe)
+    with pytest.raises(DiagnosticError) as raised:
+        inspect_certificate("www.example.org", family, 5)
+    assert message in str(raised.value)
+    assert "No certificate check was completed." in str(raised.value)
+    assert "Low-level environment details" not in str(raised.value)
+    assert len(calls) == 1

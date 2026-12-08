@@ -287,6 +287,9 @@ def _parse_resolver_address(app: Flask, value: object, label: str) -> str:
 
 def _configure_tls_diagnostics(app: Flask, section: dict) -> None:
     app.config["TLS_DIAGNOSTICS_ENABLED"] = bool(section.get("enabled", False))
+    app.config["TLS_DIAGNOSTICS_IPV6_ENABLED"] = bool(
+        section.get("ipv6_enabled", False)
+    )
     app.config["TLS_DIAGNOSTICS_TIMEOUT"] = _bounded_float(
         section.get("timeout_seconds", 10), 10, 1, 15
     )
