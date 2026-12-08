@@ -189,11 +189,6 @@ page_campus_only = false
 internal_results_campus_only = true
 internal_resolver = "192.0.2.53"
 public_resolver = "8.8.8.8"
-query_timeout_seconds = 3.0
-queries_per_minute = 30
-global_queries_per_minute = 300
-max_concurrent_lookups = 4
-allowed_record_types = ["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SOA", "PTR"]
 
 [map]
 # "leaflet" uses OpenStreetMap tiles — free, no API key required (default)
@@ -224,6 +219,45 @@ The application rejects request bodies larger than 16 KiB, applies both
 per-client and process-wide query limits, and permits at most four DNS lookups
 to execute concurrently per process. DNS answer output is capped at 100 records
 and 64 KiB of record data; the page reports when an answer was truncated.
+
+### Optional tuning settings
+
+The example config contains deployment choices. Omitted tuning settings use the
+built-in defaults below; add overrides to the named TOML section only when needed.
+Restart the application after configuration changes. Rate and concurrency limits
+apply per process; deployments with multiple workers can also limit traffic at ingress.
+
+| Section | Setting | Default |
+| --- | --- | --- |
+| `dns` | `query_timeout_seconds` | `3.0` |
+| `dns` | `queries_per_minute` | `30` |
+| `dns` | `global_queries_per_minute` | `300` |
+| `dns` | `max_concurrent_lookups` | `4` |
+| `dns` | `allowed_record_types` | `A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`, `SOA`, `PTR` |
+| `hostinfo` | `rate_limit_enabled` | `true` |
+| `hostinfo` | `requests_per_minute` | `6` |
+| `hostinfo` | `burst` | `8` |
+| `hostinfo` | `global_requests_per_minute` | `120` |
+| `geolocation` | `cache_ttl_seconds` | `3600` |
+| `geolocation` | `failure_cache_ttl_seconds` | `60` |
+| `geolocation` | `connect_timeout_seconds` | `1.0` |
+| `geolocation` | `read_timeout_seconds` | `2.0` |
+| `geolocation` | `circuit_breaker_failures` | `3` |
+| `geolocation` | `circuit_breaker_window_seconds` | `30` |
+| `geolocation` | `circuit_breaker_cooldown_seconds` | `60` |
+| `geolocation` | `circuit_breaker_max_cooldown_seconds` | `300` |
+
+Hostinfo limits allow brief page-load bursts, then replenish at the configured
+rate. Geolocation caches successful and failed responses separately; consecutive
+failures suspend upstream calls, with recovery backoff bounded by the maximum cooldown.
+
+For certificate-check configuration, trust bundles, and tuning defaults, see
+[TLS certificate diagnostics](docs/TLS-DIAGNOSTICS.md).
+
+`metrics.window_days` controls the dashboard window; `metrics.retention_days`
+controls pruning of raw events and daily totals. Keep retention at least as long
+as the dashboard window. The defaults are 30 and 90 days. Storage requirements
+depend on traffic volume and retention.
 
 ### DNS security filtering test
 

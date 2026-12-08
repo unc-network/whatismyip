@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "product": "Chrome",
+  "source_url": "https://blog.google/security/keeping-https-connections-safe-in-chrome/",
+  "implementation_source_url": "https://chromium.googlesource.com/chromium/src/+/main/net/cert/cert_verify_proc_builtin.cc",
+  "implementation_feature": "kRejectNonLeafEcdsaP256ForKnownRoots",
+  "statement_date": "2026-12-03",
+  "reviewed_on": "2026-12-07",
+  "planned_ca_deadline": "2027-03-15",
+  "public_key_algorithm": "EC",
+  "public_key_curve": "secp256r1",
+  "scope": "Google's published plan to stop default trust in chains containing ECDSA P-256 CA keys. Chromium implements a separate feature-gated non-leaf check for paths issued by known roots; private or enterprise trust needs separate assessment. Migrating a website's own P-256 key is a separately stated recommendation. Browser rollout, enterprise overrides, alternate paths, and other policies are not reproduced by this check."
+}

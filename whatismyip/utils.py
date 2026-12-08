@@ -49,14 +49,13 @@ def get_network_note(ip_address: str) -> str | None:
 def get_client_address(
     remote_address: str | None, forwarded_for: str | None
 ) -> str | None:
-    """
-    In general the X-Forwarded-For header is a comma separated list of IP
-    addresses but the header format is not formally standardized.  We will
-    only trust the last two addresses for security concerns — ignoring any
-    client-supplied entries earlier in the chain.  When only one address is
-    present (single-proxy deployment) that address is returned directly.
+    """Select the client IP using the site's existing forwarding layout.
 
-    Example value: "2610:28:3091:1000:2::a,172.22.158.131"
+    With two or more X-Forwarded-For entries, use the second-to-last; with one,
+    use that entry. Without the header, use the connection's peer address.
+    This assumes deployment ingress supplies/sanitizes the header and preserves
+    that layout. Header position alone does not authenticate a client's address;
+    the backend must not be directly exposed to arbitrary forwarded headers.
     """
     client_address = None
 

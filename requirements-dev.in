@@ -9,6 +9,8 @@ colorama==0.4.6
 pip==26.3
 pip-audit==2.10.1
 pip-tools==7.6.2
+# Security minimum for pip-tools' build dependency.
+filelock>=4.3.0
 pytest==9.2.0
 pytest-cov==7.1.0
 ruff==0.17.4

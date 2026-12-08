@@ -1,15 +1,9 @@
-# whatismyip site configuration
-# Copy this file to config.toml and edit it for your deployment.
-# The application must be restarted to pick up changes.
+# Copy to config.toml, customize, and restart the application.
+# Optional tuning settings and defaults: README.md (Configuration).
 
 [site]
-
-# Your institution's display name.
-# Used as the ISP/organization label when a visitor's IP is a private (RFC 1918)
-# or campus address that cannot be looked up through the public geolocation API.
+# Institution name and location used for campus/private-IP geolocation.
 name = "Your Institution Name"
-
-# Primary campus location — used as the geolocation fallback for private/campus IPs.
 city = "Your City"
 region = "Your State or Province"
 country_code = "US"
@@ -17,100 +11,47 @@ country_name = "United States"
 lat = 0.0
 lon = 0.0
 
-# Bing Webmaster Tools verification token.
-# The 32-character hex token from your Bing Webmaster verification file.
-# Leave empty ("") to omit the tag. Each institution gets its own token from
-# https://www.bing.com/webmasters/
+# Optional Bing Webmaster verification and IndexNow keys; empty disables each.
 bing_verification_token = ""
-
-# IndexNow key — used to push URL change notifications to Bing (and other
-# supporting search engines) immediately after a deploy, rather than waiting
-# for the next crawl. Different from the verification token above.
-# Generate a key at https://www.bing.com/webmasters/indexnow
-# The key file is served automatically at /{key}.txt once set.
-# To notify Bing of a changed page after deploying:
-#   curl "https://api.indexnow.org/indexnow?url=https://yoursite.edu/about&key={key}&keyLocation=https://yoursite.edu/{key}.txt"
 indexnow_key = ""
 
-[dns]
+[campus]
+# Include the public, private, and IPv6 client/egress ranges used on campus and VPN.
+networks = [
+    # "192.0.2.0/24",
+    # "10.0.0.0/8",
+    # "2001:db8::/32",
+]
 
-# URL of a page that your DNS security filtering service is known to block.
-# The tool fetches this URL in the visitor's browser; a connection failure
-# indicates filtering is active, a successful response indicates it is not.
-# Leave empty ("") to disable the DNS security filtering test entirely.
-#
-# Examples by provider:
-#   Akamai ETP:         "https://www.akamaietpphishingtest.com/"
-#   Cisco Umbrella:     "https://internetbadguys.com/"
-#   Cloudflare Gateway: "https://malware.testcategory.com/"
+[dns]
+# Browser-based filtering test: a URL your DNS security service blocks.
+# Empty disables it (e.g. Cisco Umbrella uses https://internetbadguys.com/).
 security_filter_test_url = ""
 
-# Optional DNS answer comparison page. The application server sends ordinary
-# UDP/TCP DNS queries directly to these fixed resolvers; visitors cannot choose
-# a resolver. Leave disabled until the internal resolver is configured and
-# reachable from the application.
+# Server-side DNS comparison; enable after configuring a reachable internal resolver.
 lookup_enabled = false
 page_campus_only = false
 internal_results_campus_only = true
 internal_resolver = ""
 public_resolver = "8.8.8.8"
-query_timeout_seconds = 3.0
-# Per-client and process-wide accepted-query limits. Add ingress-level limits
-# as well when running multiple application processes or replicas.
-queries_per_minute = 30
-global_queries_per_minute = 300
-# Each lookup can use two executor threads, one per configured resolver.
-max_concurrent_lookups = 4
-allowed_record_types = ["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SOA", "PTR"]
 
-[hostinfo]
-
-# Protect the public /hostinfo endpoint from clients that poll continuously.
-# The token bucket allows a short burst for page loads and manual refreshes,
-# then replenishes at requests_per_minute. The global limit is per application
-# process; add an ingress-level limit when running multiple workers or replicas.
-rate_limit_enabled = true
-requests_per_minute = 6
-burst = 8
-global_requests_per_minute = 120
-
-[geolocation]
-
-# Successful ip-api.com responses are cached by client IP. Failures use a shorter
-# cache so repeated polls do not retry a failing dependency on every request.
-cache_ttl_seconds = 3600
-failure_cache_ttl_seconds = 60
-connect_timeout_seconds = 1.0
-read_timeout_seconds = 2.0
-
-# After this many consecutive failures within the window, calls are suspended for
-# the cooldown. One recovery probe is allowed afterward; repeated failures double
-# the cooldown up to the configured maximum.
-circuit_breaker_failures = 3
-circuit_breaker_window_seconds = 30
-circuit_breaker_cooldown_seconds = 60
-circuit_breaker_max_cooldown_seconds = 300
+[tls_diagnostics]
+# Campus clients can check campus/public targets; others see connection instructions.
+# Uses server-side DNS/routes. See docs/TLS-DIAGNOSTICS.md for limits and trust details.
+enabled = false
+# Empty uses certifi; a PEM file path replaces the default trust bundle.
+ca_bundle = ""
 
 [map]
-
-# Map provider for displaying IP and campus building locations.
-# "leaflet" — free, uses OpenStreetMap tiles, no API key required (default)
-# "google"  — uses Google Maps JavaScript API, requires FLASK_GOOGLE_MAPS_API_KEY
+# "leaflet": OpenStreetMap, no key. "google": requires FLASK_GOOGLE_MAPS_API_KEY.
 provider = "leaflet"
 
 [connectivity]
-
-# Targets tested on the /connectivity page. Each entry requires name, url, and type.
-# type must be one of: "self" (this tool), "campus" (campus resource), "internet" (public site).
-# description is optional but recommended.
-#
-# Tests run client-side from the visitor's browser — results reflect the visitor's
-# network path, not the server's.
-
+# Browser-based targets: name, url, type (self/campus/internet), optional description.
 [[connectivity.targets]]
 name = "What Is My IP"
 url = "https://yoursite.edu/"
-description = "This diagnostic tool — always should be reachable"
+description = "This diagnostic tool"
 type = "self"
 
 [[connectivity.targets]]
@@ -132,102 +73,37 @@ description = "IT support and service portal"
 type = "campus"
 
 [status_page]
-
-# Atlassian Statuspage URL. When set, the connectivity page fetches live incident
-# data from <url>/api/v2/summary.json and shows it above the target tests.
-# All Systems Operational, active incidents, and scheduled maintenances are displayed.
-# Leave empty ("") to disable the status section entirely.
+# Optional Atlassian Statuspage URL for live incidents on the connectivity page.
 url = ""
 
 [vpn]
-
-# Name of the VPN client, shown on the off-campus suggestion card.
 provider_name = "Cisco Secure Client"
-
-# URL to your VPN installation guide, download page, or KB article.
-# Leave empty ("") to disable the VPN card entirely.
+# Empty hides the VPN suggestion card and instructions link.
 install_url = ""
-
-# Optional: CIDR blocks for VPN egress IPs.
-# When a visitor's IP matches one of these ranges they are identified as
-# connected via VPN even if those IPs are not listed in [campus] networks.
-# Leave empty to skip VPN-IP detection.
+# Optional VPN egress CIDRs for home-page VPN identification.
+# Certificate-check access still requires membership in [campus].networks.
 networks = []
 
 [wireless]
-
-# Describe each campus wireless network with a [[wireless.ssids]] block.
-# The description and usage lines appear inline in the Wireless Connection
-# card when the visitor's detected SSID matches.
-# Set expected = false for guest or legacy networks — these are highlighted
-# in amber to indicate the visitor may want to switch to a better network.
-# Omit this section entirely to show no descriptions.
-
+# SSID descriptions; expected = false highlights guest/legacy networks in amber.
 [[wireless.ssids]]
 name = "eduroam"
 description = "Primary campus wireless network"
-usage = "For all campus affiliates with valid credentials"
+usage = "For campus affiliates with valid credentials"
 expected = true
 
 [[wireless.ssids]]
 name = "YourInstitution-Guest"
 description = "Unauthenticated guest network"
-usage = "For visitors without campus credentials — limited connectivity"
+usage = "For visitors without campus credentials"
 expected = false
 
-# Network notes — an extra line of guidance shown under the home page status
-# message when the visitor's IPv4 address falls inside one of the listed
-# networks. Useful for addresses that many users share behind NAT, such as a
-# guest or onboarding SSID, where the generic status line can't say enough.
-# Each block takes a list of IPv4 CIDRs and a plain-text message (no HTML).
-# When several blocks match, the most specific network wins. The note also
-# appears in the printed report. Omit this section to show no notes.
-
+# Optional plain-text guidance for an IPv4 network; most specific match wins.
 # [[network_notes]]
 # networks = ["192.0.2.10/32"]
-# message = "You are on the device setup network. Switch to eduroam once your device is registered."
-
-# [[network_notes]]
-# networks = ["198.51.100.136/29"]
-# message = "You are on the guest network. Some campus-only services are not available."
+# message = "Switch to eduroam once your device is registered."
 
 [metrics]
-
-# Number of days shown in the dashboard charts and used for all aggregations
-# (stat cards, ISP/org/country/DNS breakdowns). All numbers on the page reflect
-# this same window so the dashboard is internally consistent.
+# Dashboard window and storage retention in days; retention should cover the window.
 window_days = 30
-
-# Rows older than this many days are deleted from the database on process startup.
-# Keeps the database file from growing without bound. Set higher than window_days
-# to retain a buffer of historical data; set equal to window_days to keep only
-# what's displayed. Minimum recommended: window_days × 2.
-#
-# This is the main control on database size. Each visit records several rows, so a
-# site serving ~5,000 lookups/day reaches roughly 250 MB at 90 days of retention.
-# Lower this if the volume outgrows the storage provisioned in openshift/pvc.yaml;
-# dashboard query cost does not depend on it, since every query is bounded by
-# window_days, but the file still has to live somewhere and be backed up.
 retention_days = 90
-
-[campus]
-
-# CIDR blocks that are considered campus/local network addresses.
-# Devices matching any of these networks receive full diagnostics including
-# network/VLAN details and NAC information. Devices that do not match are
-# treated as off-campus and receive only basic IP and geolocation information.
-#
-# Add your institution's public and private IP ranges here.
-networks = [
-    # Example: your institution's assigned public IPv4 ranges
-    # "192.0.2.0/24",
-    # "198.51.100.0/24",
-
-    # Example: RFC 1918 private ranges in use on your network
-    # "10.0.0.0/8",
-    # "172.16.0.0/12",
-    # "192.168.0.0/16",
-
-    # Example: your institution's IPv6 ranges
-    # "2001:db8::/32",
-]

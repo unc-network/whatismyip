@@ -136,6 +136,9 @@ def test_get_metrics_dashboard_returns_expected_keys(app):
         "total_dns_lookups",
         "dns_lookup_origin_breakdown",
         "dns_lookup_outcome_breakdown",
+        "total_tls_checks",
+        "tls_check_ip_versions",
+        "tls_check_outcome_breakdown",
     }
     assert expected <= data.keys()
 
@@ -316,3 +319,97 @@ def test_schedule_daily_maintenance_does_not_block(app):
                 break
             time.sleep(0.1)
     assert elapsed < 0.5, "scheduling must not do the work inline"
+
+
+def test_existing_metrics_database_adds_certificate_outcome(tmp_path, monkeypatch):
+    import whatismyip.db as db_module
+
+    monkeypatch.setattr(db_module, "schedule_daily_maintenance", lambda: None)
+    path = tmp_path / "legacy.sqlite3"
+    with sqlite3.connect(path) as conn:
+        conn.execute(
+            "CREATE TABLE metrics_events (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, "
+            "event_type TEXT NOT NULL, ip_version INTEGER, isp TEXT, "
+            "is_campus INTEGER, network_purpose TEXT)"
+        )
+        conn.execute(
+            "INSERT INTO metrics_events (created_at, event_type) VALUES ('2026-01-01', 'hostinfo')"
+        )
+    app = create_app({"TESTING": True, "METRICS_DB_PATH": str(path)})
+    with app.app_context():
+        log_metrics_event(
+            "tls_check", ip_version=6, is_campus=True, tls_check_outcome="valid"
+        )
+    with sqlite3.connect(path) as conn:
+        assert conn.execute(
+            "SELECT event_type, tls_check_outcome FROM metrics_events ORDER BY id"
+        ).fetchall() == [("hostinfo", None), ("tls_check", "valid")]
+
+
+def test_certificate_metrics_match_rollups_window_and_retention(app, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    import whatismyip.db as db_module
+
+    monkeypatch.setattr(db_module, "schedule_daily_maintenance", lambda: None)
+    app.config["METRICS_RETENTION_DAYS"] = 7
+    today = datetime.now(db_module.METRICS_TIMEZONE).date()
+    path = app.config["METRICS_DB_PATH"]
+    with sqlite3.connect(path) as conn:
+        for days_back, version, outcome in [
+            (1, 4, "valid"),
+            (2, 6, "invalid"),
+            (4, 4, "valid"),
+            (10, 6, "error"),
+        ]:
+            day = (today - timedelta(days=days_back)).isoformat()
+            ts = db_module._day_bounds_utc(day)[0]
+            conn.execute(
+                "INSERT INTO metrics_events (created_at, event_type, ip_version, tls_check_outcome) "
+                "VALUES (?, 'tls_check', ?, ?)",
+                (ts, version, outcome),
+            )
+            conn.execute(
+                "INSERT INTO page_views (created_at, page) VALUES (?, 'Certificates')",
+                (ts,),
+            )
+        conn.execute(
+            "INSERT INTO metrics_events (created_at, event_type, ip_version, tls_check_outcome) "
+            "VALUES (?, 'tls_check', 4, 'error')",
+            (datetime.now(UTC).isoformat(),),
+        )
+    with app.app_context():
+        db_module._metrics_cache["data"] = None
+        live = get_metrics_dashboard(days=3)
+        db_module.run_daily_maintenance()
+        db_module._metrics_cache["data"] = None
+        rolled = get_metrics_dashboard(days=3)
+    for key in (
+        "total_tls_checks",
+        "tls_check_ip_versions",
+        "tls_check_outcome_breakdown",
+        "page_view_breakdown",
+    ):
+        assert live[key] == rolled[key]
+    assert rolled["total_tls_checks"] == 3
+    assert {r["label"]: r["count"] for r in rolled["tls_check_ip_versions"]} == {
+        "IPv4": 2,
+        "IPv6": 1,
+    }
+    assert {r["label"]: r["count"] for r in rolled["tls_check_outcome_breakdown"]} == {
+        "Trusted path built": 1,
+        "Validation failed": 1,
+        "Check could not complete": 1,
+    }
+    assert rolled["page_view_breakdown"] == [
+        {"label": "Certificates", "count": 2, "percentage": 100.0}
+    ]
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM metrics_events").fetchone()[0] == 4
+        assert conn.execute("SELECT COUNT(*) FROM page_views").fetchone()[0] == 3
+        assert (
+            conn.execute(
+                "SELECT COUNT(*) FROM metrics_daily WHERE event_type = 'tls_check'"
+            ).fetchone()[0]
+            > 0
+        )

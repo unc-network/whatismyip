@@ -10,7 +10,7 @@ from flask_cors import CORS
 from whatismyip.db import _DEFAULT_METRICS_DB_PATH, ensure_metrics_store
 from whatismyip.site_config import load_site_config
 
-__version__ = "1.15.1"
+__version__ = "1.16.0"
 
 _APP_ROOT = os.path.join(os.path.dirname(__file__), "..")
 load_dotenv(os.path.join(_APP_ROOT, ".env"))
@@ -52,6 +52,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             ipv6_url=app.config["IPV6_SERVER_URL"],
             bing_verification_token=app.config.get("BING_VERIFICATION_TOKEN", ""),
             dns_lookup_enabled=app.config.get("DNS_LOOKUP_ENABLED", False),
+            tls_diagnostics_enabled=app.config.get("TLS_DIAGNOSTICS_ENABLED", False),
             app_version=__version__,
         )
 
@@ -59,11 +60,15 @@ def create_app(test_config: dict | None = None) -> Flask:
     from whatismyip.routes.main import bp as main_bp
     from whatismyip.routes.metrics import bp as metrics_bp
     from whatismyip.routes.pages import bp as pages_bp
+    from whatismyip.routes.tls import DiagnosticLimiter
+    from whatismyip.routes.tls import bp as tls_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(pages_bp)
     app.register_blueprint(metrics_bp)
+    app.register_blueprint(tls_bp)
+    app.extensions["tls_diagnostics_limiter"] = DiagnosticLimiter()
 
     if app.config.get("TESTING"):
 
