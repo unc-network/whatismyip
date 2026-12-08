@@ -87,7 +87,8 @@ def _init_metrics_store(path: str) -> None:
                 dns_geo TEXT,
                 edns_ip TEXT,
                 edns_geo TEXT,
-                dns_lookup_outcome TEXT
+                dns_lookup_outcome TEXT,
+                tls_check_outcome TEXT
             )
             """)
 
@@ -112,6 +113,7 @@ def _init_metrics_store(path: str) -> None:
             ("edns_ip", "TEXT"),
             ("edns_geo", "TEXT"),
             ("dns_lookup_outcome", "TEXT"),
+            ("tls_check_outcome", "TEXT"),
         ]:
             if col not in columns:
                 conn.execute(
@@ -223,6 +225,7 @@ def log_metrics_event(
     edns_ip: str | None = None,
     edns_geo: str | None = None,
     dns_lookup_outcome: str | None = None,
+    tls_check_outcome: str | None = None,
 ) -> None:
     """Store a single aggregate metrics event without persisting raw IP addresses."""
     try:
@@ -251,8 +254,9 @@ def log_metrics_event(
                     dns_geo,
                     edns_ip,
                     edns_geo,
-                    dns_lookup_outcome
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    dns_lookup_outcome,
+                    tls_check_outcome
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     datetime.now(UTC).isoformat(),
@@ -276,6 +280,7 @@ def log_metrics_event(
                     edns_ip,
                     edns_geo,
                     dns_lookup_outcome,
+                    tls_check_outcome,
                 ),
             )
     except Exception as error:  # pragma: no cover - metrics must not break diagnostics
@@ -326,6 +331,8 @@ _ROLLUP_SPECS: list[tuple[str, str, str, str]] = [
     ),
     ("dns_lookup", "lookup_origin", "COALESCE(CAST(is_campus AS TEXT), 'null')", ""),
     ("dns_lookup", "lookup_outcome", "COALESCE(dns_lookup_outcome, 'null')", ""),
+    ("tls_check", "ip_version", "COALESCE(CAST(ip_version AS TEXT), 'Unknown')", ""),
+    ("tls_check", "check_outcome", "COALESCE(tls_check_outcome, 'null')", ""),
 ]
 
 # Days rolled up per catch-up pass. Bounds how long one pass can run when a fresh
@@ -761,6 +768,21 @@ def get_metrics_dashboard(days: int | None = None) -> dict[str, Any]:
             },
         )
 
+        tls_outcome_counts = counts("check_outcome", "tls_check")
+        total_tls_checks = sum(tls_outcome_counts.values())
+        tls_check_ip_versions = _ranked(
+            counts("ip_version", "tls_check"), labels={"4": "IPv4", "6": "IPv6"}
+        )
+        tls_check_outcome_breakdown = _ranked(
+            tls_outcome_counts,
+            labels={
+                "valid": "Trusted path built",
+                "invalid": "Validation failed",
+                "error": "Check could not complete",
+                "null": "Unknown",
+            },
+        )
+
         page_counts: dict[str, int] = {}
         if rollup_to is not None:
             for val, n in conn.execute(
@@ -797,6 +819,9 @@ def get_metrics_dashboard(days: int | None = None) -> dict[str, Any]:
         "total_dns_lookups": total_dns_lookups,
         "dns_lookup_origin_breakdown": dns_lookup_origin_breakdown,
         "dns_lookup_outcome_breakdown": dns_lookup_outcome_breakdown,
+        "total_tls_checks": total_tls_checks,
+        "tls_check_ip_versions": tls_check_ip_versions,
+        "tls_check_outcome_breakdown": tls_check_outcome_breakdown,
         "page_view_breakdown": page_view_breakdown,
         "daily_page_views_series": daily_page_views_series,
     }

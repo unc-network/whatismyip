@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "scope": "Curated issuer-reported CA transition notices. Exact certificate identities are verified from public CA repositories. These notices do not establish certificate revocation, key compromise, or browser compatibility.",
+  "notices": [
+    {
+      "id": "emsign-g1-tls-transition-2026",
+      "title": "emSign G1 public TLS transition",
+      "source_kind": "Issuer-reported notice",
+      "source_url": "https://emudhra.com/en/post/certificate-security-incident",
+      "statement_date": "2026-11-05",
+      "reviewed_on": "2026-12-07",
+      "summary": "The issuer reported a wind-down of publicly trusted TLS issuance and migration of emSign G1 customers following its October incident. This notice does not establish that this certificate was revoked or that the matching CA's private key was compromised.",
+      "action": "Review the actual chain and the applicable product policy with your certificate service. Request a replacement or a currently supported chain when required.",
+      "product_statements": [
+        {
+          "product": "Chrome / Firefox",
+          "date": "2026-11-16",
+          "criterion": "Issuer-reported SCTNotAfter cutoff",
+          "detail": "This cutoff alone can preserve earlier-issued certificates. SCT evidence, product versions, other blocklists, and the actual selected path still require review. The leaf's NotBefore date does not prove an exemption."
+        },
+        {
+          "product": "Apple platforms",
+          "date": "2026-11-30",
+          "criterion": "Issuer-reported G1 removal",
+          "detail": "The issuer described removal affecting G1-chained certificates regardless of when they were issued. This is an attributed statement, not a test of the visitor's Apple trust store or selected path."
+        }
+      ],
+      "certificate_identities": [
+        {
+          "label": "emSign Root TLS CA - G1",
+          "sha256": "cef71e70b7c29addf6c30cd19e614b38fd5f02a435a0eeddd0087e183d101a51",
+          "source_url": "https://repository.emsign.com/certs/roottlscag1.crt"
+        },
+        {
+          "label": "emSign Root TLS CA - G1 (cross-signed)",
+          "sha256": "9b913476eab476e21e0887dbcde44345d1359d28116b83b7cd3e87bd807ebf68",
+          "source_url": "https://repository.emsign.com/certs/crosssign/roottlscag1.crt"
+        },
+        {
+          "label": "InCommon Intermediate CA - OVG2C",
+          "sha256": "ba02f2f97ba481d19ed4906bab5602a9ce1cce5d1f362eb5ec4f9d828ef09ffc",
+          "source_url": "https://repository.emsign.com/certs/EEEMIncommonOVG2C.crt"
+        }
+      ]
+    }
+  ]
+}

@@ -47,6 +47,9 @@ def _metrics_stub():
         "total_dns_lookups": 0,
         "dns_lookup_origin_breakdown": [],
         "dns_lookup_outcome_breakdown": [],
+        "total_tls_checks": 0,
+        "tls_check_ip_versions": [],
+        "tls_check_outcome_breakdown": [],
     }
 
 
@@ -645,3 +648,47 @@ def test_hostinfo_returns_most_specific_network_note(app, client, monkeypatch):
     assert inside.get_json()["network_note"] == "You are on UNC-Guest."
     assert outside.get_json()["network_note"] == "Broad note"
     assert unmatched.get_json()["network_note"] is None
+
+
+@pytest.mark.parametrize("has_checks", [False, True])
+def test_metrics_certificate_section(app, client, monkeypatch, has_checks):
+    data = _metrics_stub()
+    if has_checks:
+        data.update(
+            total_tls_checks=3,
+            tls_check_ip_versions=[
+                {"label": "IPv4", "count": 2, "percentage": 66.7},
+                {"label": "IPv6", "count": 1, "percentage": 33.3},
+            ],
+            tls_check_outcome_breakdown=[
+                {"label": label, "count": 1, "percentage": 33.3}
+                for label in (
+                    "Trusted path built",
+                    "Validation failed",
+                    "Check could not complete",
+                )
+            ],
+        )
+    monkeypatch.setattr("whatismyip.routes.metrics.get_metrics_dashboard", lambda: data)
+    app.config.update(
+        METRICS_USERNAME="", METRICS_PASSWORD="", TLS_DIAGNOSTICS_ENABLED=True
+    )
+    response = client.get("/metrics")
+    assert response.status_code == 200
+    assert b"Certificate checks" in response.data
+    if has_checks:
+        for label in (
+            b"Trusted path built",
+            b"Validation failed",
+            b"Check could not complete",
+        ):
+            assert label in response.data
+        assert b"66.7%" in response.data
+        assert b"revocation is not checked" in response.data
+    else:
+        assert b"No certificate checks recorded yet." in response.data
+
+    # History remains visible after disabling the feature; empty disabled cards hide.
+    app.config["TLS_DIAGNOSTICS_ENABLED"] = False
+    response = client.get("/metrics")
+    assert (b"Certificate checks" in response.data) is has_checks
