@@ -359,7 +359,9 @@
     form.setAttribute('aria-busy', 'true');
     results.hidden = true;
     lastResult = null;
-    status.textContent = 'Checking the website certificate and trust path…';
+    const spinner = element('i', null, 'fa-solid fa-spinner fa-spin me-1');
+    spinner.setAttribute('aria-hidden', 'true');
+    status.replaceChildren(spinner, document.createTextNode('Checking the website certificate and trust path…'));
     const controller = new AbortController();
     const timer = setTimeout(function () { controller.abort(); }, 20000);
     try {

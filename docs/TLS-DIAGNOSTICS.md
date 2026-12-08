@@ -63,6 +63,9 @@ the page and API. Enter a hostname or HTTPS URL; URL paths are ignored and port
 443 is the default. An explicit URL port can be any valid port from 1 to 65535.
 Each check observes one resolved address in the selected family, not every CDN
 endpoint. The service must accept direct TLS; STARTTLS upgrades are not tested.
+A spinner accompanies the running status, and the Check button stays disabled
+until completion, failure, or timeout. The status remains available to screen
+readers; the decorative spinner is hidden from them.
 
 Optional settings in `[tls_diagnostics]` retain these defaults when omitted:
 
