@@ -6,7 +6,7 @@ All notable changes to this project will be documented here. This project follow
 
 ### Changed
 
-- **Certificate report notices** — findings appear within the report summary. Currently valid certificates with seven days or less remaining display an amber countdown, with warnings included in findings and text exports. Expired certificates remain red, and trust-path validation is assessed separately.
+- **Certificate report notices** — findings appear within the report summary, with red Issue and amber Notice labels; Info remains neutral. Currently valid certificates with seven days or less remaining display an amber countdown, with warnings included in findings and text exports. Expired certificates remain red, and trust-path validation is assessed separately.
 
 ## [1.16.1] - 2026-12-08
 

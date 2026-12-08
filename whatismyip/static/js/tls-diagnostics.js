@@ -250,8 +250,9 @@
     findings.replaceChildren();
     data.findings.forEach(function (finding) {
       const item = element('li', null, 'mb-2');
-      item.append(element('strong', finding.severity === 'error' ? 'Issue: ' : finding.severity === 'warning' ? 'Notice: ' : 'Info: '));
-      item.append(document.createTextNode(finding.message));
+      const label = finding.severity === 'error' ? 'Issue:' : finding.severity === 'warning' ? 'Notice:' : 'Info:';
+      item.append(finding.severity === 'error' || finding.severity === 'warning' ? badge(label, finding.severity) : element('strong', label));
+      item.append(document.createTextNode(' ' + finding.message));
       findings.append(item);
     });
     document.getElementById('tls-validation-details').hidden = !data.validation.error;
