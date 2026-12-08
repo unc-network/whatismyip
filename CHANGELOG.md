@@ -4,12 +4,13 @@ All notable changes to this project will be documented here. This project follow
 
 ## [Unreleased]
 
+## [1.16.2] - 2026-12-08
+
 ### Changed
 
-- **Search discovery** — the certificate information page is indexable and includes WebApplication and consistent social metadata. Sitemap and robots URLs use the configured site URL, optional listings follow feature/access settings, and modification dates reflect the updated pages. Statistics and APIs remain excluded.
-- **FAQ feature coverage** — adds basic DNS Lookup, connectivity, speed-test comparison, and certificate guidance using the established accordion and structured-data format. The existing speed-test answer is grouped with connectivity, and privacy wording distinguishes aggregate usage data from operational logs.
-- **Certificate check progress** — shows a spinner beside the running status until the check completes, fails, or times out.
-- **Certificate report notices** — findings appear within the report summary, with red Issue and amber Notice labels; Info remains neutral. Currently valid certificates with seven days or less remaining display an amber countdown, with warnings included in findings and text exports. Expired certificates remain red, and trust-path validation is assessed separately.
+- **Certificate report and progress** — the check form spans the content width, a spinner shows running checks, and findings appear within the report summary. Issue and Notice labels use accessible red/amber badges. Valid certificates with seven days or less remaining get an amber countdown in the chain views and text exports; expired certificates remain red.
+- **FAQ guidance** — adds DNS Lookup, connectivity, speed-test comparison, and certificate questions using the established accordion and structured-data format. Clarifies the main page's Internet provider and Organization fields, and distinguishes aggregate usage data from operational logs.
+- **Search discovery** — the public certificate explanation allows indexing and includes consistent canonical, social, and WebApplication metadata. Sitemap and robots URLs use the configured site URL, with enabled public pages and updated modification dates. Statistics and APIs remain excluded from the sitemap.
 
 ## [1.16.1] - 2026-12-08
 
