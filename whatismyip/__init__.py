@@ -47,7 +47,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     @app.context_processor
     def inject_globals():
         return dict(
-            site_url=app.config["SERVER_URL"],
+            site_url=app.config["SERVER_URL"].rstrip("/"),
             ipv4_url=app.config["IPV4_SERVER_URL"],
             ipv6_url=app.config["IPV6_SERVER_URL"],
             bing_verification_token=app.config.get("BING_VERIFICATION_TOKEN", ""),

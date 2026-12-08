@@ -510,7 +510,7 @@ def test_enabled_page_has_accessible_controls_and_no_store(app):
     assert response.cache_control.no_store
     assert b'for="tls-hostname"' in response.data
     assert b'aria-live="polite"' in response.data
-    assert b"noindex, nofollow" in response.data
+    assert b'<meta name="robots" content="index, follow">' in response.data
     assert b"Revocation is not checked" in response.data
 
 

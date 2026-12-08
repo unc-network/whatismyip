@@ -126,9 +126,23 @@ def dns_lookup_redirect() -> Response:
     return redirect("/dns-lookup", code=308)
 
 
-@bp.route("/favicon.ico")
-@bp.route("/robots.txt")
 @bp.route("/sitemap.xml")
+def sitemap() -> Response:
+    """List enabled public pages using the configured canonical site URL."""
+    response = _cacheable("sitemap.xml")
+    response.mimetype = "application/xml"
+    return response
+
+
+@bp.route("/robots.txt")
+def robots() -> Response:
+    """Point crawlers to this deployment's configured sitemap URL."""
+    response = _cacheable("robots.txt")
+    response.mimetype = "text/plain"
+    return response
+
+
+@bp.route("/favicon.ico")
 def static_from_root() -> Response:
     """Serve root-level static files."""
     return send_from_directory(

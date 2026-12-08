@@ -6,6 +6,8 @@ All notable changes to this project will be documented here. This project follow
 
 ### Changed
 
+- **Search discovery** — the certificate information page is indexable and includes WebApplication and consistent social metadata. Sitemap and robots URLs use the configured site URL, optional listings follow feature/access settings, and modification dates reflect the updated pages. Statistics and APIs remain excluded.
+- **FAQ feature coverage** — adds basic DNS Lookup, connectivity, speed-test comparison, and certificate guidance using the established accordion and structured-data format. The existing speed-test answer is grouped with connectivity, and privacy wording distinguishes aggregate usage data from operational logs.
 - **Certificate check progress** — shows a spinner beside the running status until the check completes, fails, or times out.
 - **Certificate report notices** — findings appear within the report summary, with red Issue and amber Notice labels; Info remains neutral. Currently valid certificates with seven days or less remaining display an amber countdown, with warnings included in findings and text exports. Expired certificates remain red, and trust-path validation is assessed separately.
 

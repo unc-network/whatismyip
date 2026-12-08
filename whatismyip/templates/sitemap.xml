@@ -1,39 +1,48 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<!-- CUSTOMIZE: Replace all occurrences of https://whatismyip.unc.edu with your site URL. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
   xmlns:xhtml="http://www.w3.org/1999/xhtml">
 <url>
-    <loc>https://whatismyip.unc.edu/</loc>
-    <lastmod>2026-07-10</lastmod>
+    <loc>{{ site_url }}/</loc>
+    <lastmod>2026-11-06</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
 </url>
 <url>
-    <loc>https://whatismyip.unc.edu/speedtest</loc>
+    <loc>{{ site_url }}/speedtest</loc>
     <lastmod>2026-10-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
 </url>
 <url>
-    <loc>https://whatismyip.unc.edu/connectivity</loc>
+    <loc>{{ site_url }}/connectivity</loc>
     <lastmod>2026-10-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
 </url>
+{% if dns_lookup_enabled and not config.get('DNS_LOOKUP_PAGE_CAMPUS_ONLY', False) %}
 <url>
-    <loc>https://whatismyip.unc.edu/dns-lookup</loc>
-    <lastmod>2026-10-16</lastmod>
+    <loc>{{ site_url }}/dns-lookup</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
 </url>
+{% endif %}
+{% if tls_diagnostics_enabled %}
 <url>
-    <loc>https://whatismyip.unc.edu/faq</loc>
-    <lastmod>2026-10-16</lastmod>
+    <loc>{{ site_url }}/tls-diagnostics</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+</url>
+{% endif %}
+<url>
+    <loc>{{ site_url }}/faq</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
 </url>
 <url>
-    <loc>https://whatismyip.unc.edu/about</loc>
+    <loc>{{ site_url }}/about</loc>
     <lastmod>2026-10-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

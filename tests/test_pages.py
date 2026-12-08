@@ -1,7 +1,10 @@
 """Tests for pages blueprint — static pages, redirects, file serving, error handlers."""
 
+import html
 import json
 import re
+import xml.etree.ElementTree as ET
+from ipaddress import ip_network
 
 import pytest
 
@@ -241,3 +244,219 @@ def test_500_handler_renders_template(client):
     assert b'<meta name="robots" content="noindex, nofollow">' in response.data
     assert b"encountered an internal server error" in response.data
     assert b'<link rel="canonical"' not in response.data
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_certificate_faq_matches_visible_content_and_feature_flag(app, client, enabled):
+    app.config["TLS_DIAGNOSTICS_ENABLED"] = enabled
+    response = client.get("/faq")
+    assert response.status_code == 200
+    faq = next(
+        block for block in _structured_data(response) if block["@type"] == "FAQPage"
+    )
+    markup = response.data.decode()
+    titles = [
+        html.unescape(title.strip())
+        for title in re.findall(
+            r'<h3 class="accordion-header" id="faq-tls-[a-z]+-heading">.*?</i>\s*(.*?)\s*</button>',
+            markup,
+            re.DOTALL,
+        )
+    ]
+    questions = {
+        entry["name"]: entry["acceptedAnswer"]["text"] for entry in faq["mainEntity"]
+    }
+    assert len(titles) == (3 if enabled else 0)
+    expected = {
+        "Who can use TLS Certificate Diagnostics?",
+        "What does the certificate report show?",
+        "Does a valid trust path guarantee that a browser will accept the site?",
+    }
+    assert set(titles) == (expected if enabled else set())
+    assert expected.intersection(questions) == (expected if enabled else set())
+    bodies = re.findall(
+        r'<div id="faq-tls-[a-z]+" class="accordion-collapse collapse"[^>]*>\s*<div class="accordion-body">(.*?)</div>',
+        markup,
+        re.DOTALL,
+    )
+    for title, body in zip(titles, bodies, strict=True):
+        paragraphs = re.findall(r"<p[^>]*>(.*?)</p>", body, re.DOTALL)
+        answer = " ".join(
+            html.unescape(paragraph.strip())
+            for paragraph in paragraphs
+            if "<a " not in paragraph
+        )
+        assert questions[title] == answer
+    assert (
+        '<a href="/tls-diagnostics">Open TLS Certificate Diagnostics</a>' in markup
+    ) is enabled
+    assert (
+        '<h2 class="faq-section-label text-primary">Certificates</h2>' in markup
+    ) is enabled
+
+
+@pytest.mark.parametrize("dns_enabled", [False, True])
+@pytest.mark.parametrize("tls_enabled", [False, True])
+def test_faq_feature_sections_and_structured_answers(
+    app, client, dns_enabled, tls_enabled
+):
+    app.config.update(
+        DNS_LOOKUP_ENABLED=dns_enabled, TLS_DIAGNOSTICS_ENABLED=tls_enabled
+    )
+    response = client.get("/faq")
+    assert response.status_code == 200
+    markup = response.data.decode()
+    data = next(
+        item for item in _structured_data(response) if item["@type"] == "FAQPage"
+    )
+    structured = {
+        entry["name"]: entry["acceptedAnswer"]["text"] for entry in data["mainEntity"]
+    }
+    headers = {
+        identifier: html.unescape(title.strip())
+        for identifier, title in re.findall(
+            r'<h3 class="accordion-header" id="(faq-[a-z-]+)-heading">.*?</i>\s*(.*?)\s*</button>',
+            markup,
+            re.DOTALL,
+        )
+    }
+    bodies = dict(
+        re.findall(
+            r'<div id="(faq-[a-z-]+)" class="accordion-collapse collapse"[^>]*>\s*<div class="accordion-body">(.*?)</div>',
+            markup,
+            re.DOTALL,
+        )
+    )
+    identifiers = [
+        "faq-connectivity-test",
+        "faq-connectivity-result",
+        "faq-speed-compare",
+        "faq-isp-org",
+        "faq-privacy",
+        "faq-external-service",
+    ]
+    dns_ids = [
+        "faq-lookup-compare",
+        "faq-lookup-difference",
+        "faq-lookup-records",
+        "faq-lookup-sharing",
+    ]
+    assert set(dns_ids).intersection(headers) == (
+        set(dns_ids) if dns_enabled else set()
+    )
+    if dns_enabled:
+        identifiers += dns_ids
+    for identifier in identifiers:
+        paragraphs = re.findall(
+            r"<(?:p|li)[^>]*>(.*?)</(?:p|li)>", bodies[identifier], re.DOTALL
+        )
+        visible_answer = " ".join(
+            html.unescape(re.sub(r"<[^>]+>", "", paragraph)).strip()
+            for paragraph in paragraphs
+            if "<a " not in paragraph
+        )
+        assert structured[headers[identifier]] == visible_answer
+    assert ("faq-tls-access" in headers) is tls_enabled
+    # Moved answers retain one heading and one collapse target.
+    ids = re.findall(r'id="(faq-[a-z-]+)"', markup)
+    assert len(ids) == len(set(ids))
+    assert ids.count("faq-speedtest-heading") == 1
+    assert ids.count("faq-isp-org-heading") == 1
+    assert "faq-stats-counts" not in ids
+    assert not any("site statistics" in name.lower() for name in structured)
+    main = re.search(r"<main\b.*?</main>", markup, re.DOTALL).group()
+    assert 'href="/metrics"' not in main
+    assert (
+        "Application and webserver logs can contain request IP addresses"
+        in structured["Is my IP address being stored or tracked?"]
+    )
+
+
+@pytest.mark.parametrize("dns_enabled", [False, True])
+@pytest.mark.parametrize("dns_campus_only", [False, True])
+@pytest.mark.parametrize("tls_enabled", [False, True])
+def test_sitemap_lists_public_enabled_pages_and_content_dates(
+    app, client, dns_enabled, dns_campus_only, tls_enabled
+):
+    base = "https://diagnostics.example.edu"
+    app.config.update(
+        SERVER_URL=base + "/",
+        DNS_LOOKUP_ENABLED=dns_enabled,
+        DNS_LOOKUP_PAGE_CAMPUS_ONLY=dns_campus_only,
+        TLS_DIAGNOSTICS_ENABLED=tls_enabled,
+    )
+    response = client.get("/sitemap.xml", headers={"Host": "untrusted.example"})
+    assert response.status_code == 200
+    assert response.mimetype == "application/xml"
+    assert response.cache_control.public
+    ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    root = ET.fromstring(response.data)
+    entries = {
+        node.find("s:loc", ns).text: node.find("s:lastmod", ns).text
+        for node in root.findall("s:url", ns)
+    }
+    expected = {"/", "/speedtest", "/connectivity", "/faq", "/about"}
+    if dns_enabled and not dns_campus_only:
+        expected.add("/dns-lookup")
+    if tls_enabled:
+        expected.add("/tls-diagnostics")
+    assert set(entries) == {base + path for path in expected}
+    assert entries[base + "/"] == "2026-11-06"
+    assert entries[base + "/faq"] == "2026-12-08"
+    for path in ("/tls-diagnostics", "/dns-lookup"):
+        if base + path in entries:
+            assert entries[base + path] == "2026-12-08"
+    assert entries[base + "/about"] == "2026-10-16"
+    assert not any("/metrics" in url or "/api/" in url for url in entries)
+
+
+def test_robots_uses_configured_sitemap_url(app, client):
+    app.config["SERVER_URL"] = "https://diagnostics.example.edu/"
+    response = client.get("/robots.txt", headers={"Host": "untrusted.example"})
+    assert response.status_code == 200
+    assert response.mimetype == "text/plain"
+    assert response.cache_control.public
+    assert response.data.decode().splitlines() == [
+        "User-agent: *",
+        "Disallow:",
+        "Sitemap: https://diagnostics.example.edu/sitemap.xml",
+    ]
+
+
+@pytest.mark.parametrize("campus", [False, True])
+def test_certificate_search_metadata_is_public_and_controls_stay_campus_only(
+    app, client, campus
+):
+    base = "https://diagnostics.example.edu"
+    institution = 'Example University </script><script>alert("test")</script>'
+    app.config.update(
+        SERVER_URL=base + "/",
+        SITE_NAME=institution,
+        TLS_DIAGNOSTICS_ENABLED=True,
+        CAMPUS_NETWORKS=[ip_network("192.0.2.0/24")],
+    )
+    response = client.get(
+        "/tls-diagnostics?hostname=private.example",
+        environ_overrides={"REMOTE_ADDR": "192.0.2.10" if campus else "198.51.100.10"},
+    )
+    assert response.status_code == 200
+    markup = response.data.decode()
+    canonical = base + "/tls-diagnostics"
+    assert f'<link rel="canonical" href="{canonical}">' in markup
+    assert f'<meta property="og:url" content="{canonical}">' in markup
+    assert '<meta name="robots" content="index, follow">' in markup
+    title = re.search(r"<title>(.*?)</title>", markup).group(1)
+    assert f'<meta property="og:title" content="{title}">' in markup
+    assert f'<meta name="twitter:title" content="{title}">' in markup
+    schema = _structured_data(response)[0]
+    assert schema["@type"] == "WebApplication"
+    assert schema["url"] == canonical
+    assert schema["provider"]["name"] == institution
+    assert schema["provider"]["url"] == base
+    assert schema["audience"]["audienceType"] == "Campus and campus VPN users"
+    assert "Example University </script>" not in markup
+    assert "private.example" not in markup
+    assert "TLS/SSL certificate checker" in markup
+    assert ('id="tls-form"' in markup) is campus
+    assert ("/static/js/tls-diagnostics.js" in markup) is campus
+    assert response.cache_control.private and response.cache_control.no_store

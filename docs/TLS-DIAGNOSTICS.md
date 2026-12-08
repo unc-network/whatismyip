@@ -78,6 +78,19 @@ Optional settings in `[tls_diagnostics]` retain these defaults when omitted:
 | `max_concurrent_checks` | `2` | Concurrent checks per process |
 | `ca_bundle` | `""` | Certifi by default; a PEM file path replaces it |
 
+## Search discovery
+
+When enabled, the public information page allows indexing and includes the site's
+standard canonical, social-preview, and WebApplication metadata. Off-campus
+visitors and search crawlers receive the explanation without diagnostic controls;
+checks still require a campus source address.
+
+The sitemap and robots file use `SERVER_URL`. The sitemap includes this page only
+when enabled, omits disabled or campus-only DNS Lookup pages, and excludes Site
+Statistics and APIs. Page-specific `lastmod` dates live in
+`whatismyip/templates/sitemap.xml`; update them for meaningful content or control
+changes, rather than setting every page to each build date.
+
 ## Usage statistics
 
 The existing metrics store records **Certificates** page visits, including the

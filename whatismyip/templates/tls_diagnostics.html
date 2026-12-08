@@ -1,14 +1,47 @@
 {% extends "base.html" %}
 
 {% block title %}TLS Certificate Diagnostics — What Is My IP?{% endblock %}
-{% block meta_description %}Inspect a website's supplied certificates, validated trust path, expiration dates, hostname coverage, and cryptographic algorithms.{% endblock %}
-{% block meta_keywords %}TLS certificate, certificate chain, intermediate certificate, certificate validation, SSL diagnostics{% endblock %}
-{% block robots %}noindex, nofollow{% endblock %}
-{% block og_title %}TLS Certificate Diagnostics{% endblock %}
-{% block og_description %}Inspect supplied certificates and the checker's validated trust path.{% endblock %}
+{% block meta_description %}Campus and VPN users can inspect HTTPS certificates, validate trust paths, check expiration and hostname coverage, and review browser CA policy notices.{% endblock %}
+{% block meta_keywords %}TLS certificate checker, SSL certificate check, certificate chain, intermediate certificate, certificate expiration, hostname validation, browser CA policy{% endblock %}
+{% block og_title %}TLS Certificate Diagnostics — What Is My IP?{% endblock %}
+{% block og_description %}Campus and VPN users can inspect HTTPS certificates, validate trust paths, check expiration and hostname coverage, and review browser CA policy notices.{% endblock %}
 {% block og_url %}{{ site_url }}/tls-diagnostics{% endblock %}
-{% block twitter_title %}TLS Certificate Diagnostics{% endblock %}
-{% block twitter_description %}Inspect supplied certificates and the checker's validated trust path.{% endblock %}
+{% block twitter_title %}TLS Certificate Diagnostics — What Is My IP?{% endblock %}
+{% block twitter_description %}Campus and VPN users can inspect HTTPS certificates, validate trust paths, check expiration and hostname coverage, and review browser CA policy notices.{% endblock %}
+
+{% block structured_data %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "TLS Certificate Diagnostics",
+  "url": {{ (site_url ~ '/tls-diagnostics') | tojson }},
+  "description": "Campus and VPN users can inspect HTTPS certificates, validate trust paths, check expiration and hostname coverage, and review browser CA policy notices.",
+  "applicationCategory": "NetworkingApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "Requires JavaScript for certificate checks",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "provider": {
+    "@type": "Organization",
+    "name": {{ (config.get('SITE_NAME') or 'What Is My IP?') | tojson }},
+    "url": {{ site_url | tojson }}
+  },
+  "audience": {
+    "@type": "Audience",
+    "audienceType": "Campus and campus VPN users"
+  },
+  "featureList": [
+    "Server-supplied certificate chain inspection",
+    "Offline trust-path and hostname validation",
+    "Expiration dates and seven-day renewal warnings",
+    "Public-key and signature algorithm details",
+    "Advisory browser CA policy and issuer notices",
+    "Text report and supplied PEM exports"
+  ]
+}
+</script>
+{% endblock %}
 
 {% block content %}
 <div class="row mt-3 mb-3">
@@ -136,6 +169,7 @@
   <div class="col-lg-10">
     <section id="tls-scope" aria-labelledby="tls-scope-heading">
       <h2 id="tls-scope-heading" class="h4">About this check</h2>
+      <p>Use this TLS/SSL certificate checker to inspect supplied chains, investigate missing or misordered intermediates, and review expiration dates, hostname coverage, and browser CA policy notices.</p>
       <p>One endpoint is observed from the application server and validated against the named trust bundle. Your browser can use a different path or trust policy. Certificate public keys, signatures, and the negotiated connection cipher are listed separately.</p>
       <p class="mb-0"><strong>Revocation is not checked.</strong> The checker does not fetch intermediate, OCSP, or CRL URLs, verify SCT signatures, or test every browser policy. Reports are generated on demand and are not saved by the application.</p>
     </section>
