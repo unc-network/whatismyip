@@ -30,7 +30,7 @@
 {% if tls_diagnostics_enabled %}
 <url>
     <loc>{{ site_url }}/tls-diagnostics</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
 </url>

@@ -116,6 +116,17 @@ visible. Findings appear within the Certificate report summary and hide when
 there are none. Connection metadata, policy evidence, and raw constraints are expandable. The
 About section uses normal headings and paragraphs, matching DNS Lookup. Text exports retain these details.
 
+The **Share** menu follows DNS Lookup: copy a check link, copy the complete results
+as text, copy a summary image, or download a PNG. Complete text and supplied PEM
+downloads are also available in the menu. Links contain only the normalized
+hostname, HTTPS port, and requested address family; opening a link runs a fresh
+check under the same campus/VPN access and rate limits. They do not retrieve a
+saved report. Disabled IPv6 links explain the limitation without running an IPv4
+check automatically. Images capture the completed check's timestamp, endpoint,
+findings, policy notices, and chain summaries, including diagnostic limits and
+an explicit note when details are omitted. Image creation happens locally in the
+browser; unsupported or blocked image copying falls back to a PNG download.
+
 - **Server-supplied chain:** the certificates captured from one TLS handshake,
   in handshake order, including invalid or unused certificates.
 - **Validated trust path:** an offline path built from the observed leaf,
