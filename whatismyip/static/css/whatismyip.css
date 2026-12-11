@@ -562,56 +562,57 @@ html[data-theme="dark"] :is(#dns-submit, #tls-submit):focus-visible {
   outline-color: var(--unc-white);
 }
 
-.dns-share-button {
+:is(.dns-share-button, .site-share-button) {
   color: var(--unc-white);
   background-color: var(--unc-bolin-creek);
   border: 1px solid var(--unc-bolin-creek);
 }
 
-.dns-share-button:hover,
-.dns-share-button:active {
+:is(.dns-share-button, .site-share-button):hover,
+:is(.dns-share-button, .site-share-button):active {
   color: var(--unc-white);
   background-color: var(--unc-navy);
   border-color: var(--unc-navy);
 }
 
-.dns-share-button:focus,
-.dns-share-button:focus-visible {
+:is(.dns-share-button, .site-share-button):focus,
+:is(.dns-share-button, .site-share-button):focus-visible {
   color: var(--unc-white);
   outline: 3px solid var(--unc-navy);
   outline-offset: 2px;
   box-shadow: none;
 }
 
-html[data-theme="dark"] .dns-share-button {
+html[data-theme="dark"] :is(.dns-share-button, .site-share-button) {
   color: var(--unc-navy);
   background-color: var(--unc-carolina-blue);
   border-color: var(--unc-carolina-blue);
 }
 
-html[data-theme="dark"] .dns-share-button:hover,
-html[data-theme="dark"] .dns-share-button:active {
+html[data-theme="dark"] :is(.dns-share-button, .site-share-button):hover,
+html[data-theme="dark"] :is(.dns-share-button, .site-share-button):active {
   color: var(--unc-navy);
   background-color: var(--unc-fordham-fountain);
   border-color: var(--unc-fordham-fountain);
 }
 
-html[data-theme="dark"] .dns-share-button:focus,
-html[data-theme="dark"] .dns-share-button:focus-visible {
+html[data-theme="dark"] :is(.dns-share-button, .site-share-button):focus,
+html[data-theme="dark"] :is(.dns-share-button, .site-share-button):focus-visible {
   color: var(--unc-navy);
   outline-color: var(--unc-white);
 }
 
-.dns-share-menu {
+:is(.dns-share-menu, .site-share-menu) {
   position: relative;
 }
 
-.dns-share-options {
+:is(.dns-share-options, .site-share-options) {
   position: absolute;
   top: calc(100% + 0.35rem);
   right: 0;
   z-index: 20;
-  min-width: 15rem;
+  min-width: min(15rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
   padding: 0.35rem;
   color: var(--site-text);
   background-color: var(--site-surface);
@@ -619,7 +620,7 @@ html[data-theme="dark"] .dns-share-button:focus-visible {
   border-radius: 0.35rem;
 }
 
-.dns-share-option {
+:is(.dns-share-option, .site-share-option) {
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -632,20 +633,20 @@ html[data-theme="dark"] .dns-share-button:focus-visible {
   border-radius: 0.25rem;
 }
 
-.dns-share-option i {
+:is(.dns-share-option, .site-share-option) i {
   width: 1.1rem;
   color: var(--site-muted-text);
   text-align: center;
 }
 
-.dns-share-option:hover,
-.dns-share-option:active {
+:is(.dns-share-option, .site-share-option):hover,
+:is(.dns-share-option, .site-share-option):active {
   color: var(--site-text);
   background-color: var(--site-subtle-bg);
 }
 
-.dns-share-option:focus,
-.dns-share-option:focus-visible {
+:is(.dns-share-option, .site-share-option):focus,
+:is(.dns-share-option, .site-share-option):focus-visible {
   color: var(--site-text);
   background-color: var(--site-subtle-bg);
   outline: 3px solid var(--site-link);
@@ -653,7 +654,7 @@ html[data-theme="dark"] .dns-share-button:focus-visible {
   box-shadow: none;
 }
 
-.dns-share-status {
+:is(.dns-share-status, .site-share-status) {
   min-height: 1.5rem;
   margin-top: 0.35rem;
   color: var(--site-muted-text);

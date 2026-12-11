@@ -403,9 +403,12 @@ def test_sitemap_lists_public_enabled_pages_and_content_dates(
     assert set(entries) == {base + path for path in expected}
     assert entries[base + "/"] == "2026-11-06"
     assert entries[base + "/faq"] == "2026-12-08"
-    for path in ("/tls-diagnostics", "/dns-lookup"):
+    for path, date in (
+        ("/tls-diagnostics", "2026-12-11"),
+        ("/dns-lookup", "2026-12-08"),
+    ):
         if base + path in entries:
-            assert entries[base + path] == "2026-12-08"
+            assert entries[base + path] == date
     assert entries[base + "/about"] == "2026-10-16"
     assert not any("/metrics" in url or "/api/" in url for url in entries)
 
@@ -458,5 +461,7 @@ def test_certificate_search_metadata_is_public_and_controls_stay_campus_only(
     assert "private.example" not in markup
     assert "TLS/SSL certificate checker" in markup
     assert ('id="tls-form"' in markup) is campus
+    assert ('id="tls-share-toggle"' in markup) is campus
+    assert ('aria-controls="tls-share-options"' in markup) is campus
     assert ("/static/js/tls-diagnostics.js" in markup) is campus
     assert response.cache_control.private and response.cache_control.no_store

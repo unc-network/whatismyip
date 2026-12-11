@@ -7,7 +7,18 @@
   const submit = document.getElementById('tls-submit');
   const status = document.getElementById('tls-status');
   const results = document.getElementById('tls-results');
+  const shareMenu = document.getElementById('tls-share');
+  const shareToggle = document.getElementById('tls-share-toggle');
+  const shareOptions = document.getElementById('tls-share-options');
+  const shareStatus = document.getElementById('tls-share-status');
   let lastResult = null;
+
+  function checkUrl(data) {
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set('hostname', data.hostname + (data.port === 443 ? '' : ':' + data.port));
+    url.searchParams.set('family', data.family);
+    return url;
+  }
 
   // Certificate subjects, URLs, and validation errors are always text nodes.
   function element(tag, value, className) {
@@ -186,9 +197,13 @@
     return policy.limits + (policy.ca_notice_status === 'unavailable' ? ' Historical CA notice data is unavailable.' : '');
   }
 
-  function renderBrowserTrust(policy, annotations) {
+  function browserSummary(policy, annotations) {
     const stale = (policy.source && policy.source.stale) || (policy.ca_key_policy_source && policy.ca_key_policy_source.stale) || annotations.some(function (match) { return match.notice && match.notice.stale; });
-    document.getElementById('tls-browser-summary').textContent = policy.summary + (stale && policy.status !== 'unknown' ? ' Policy evidence needs refreshing.' : '');
+    return policy.summary + (stale && policy.status !== 'unknown' ? ' Policy evidence needs refreshing.' : '');
+  }
+
+  function renderBrowserTrust(policy, annotations) {
+    document.getElementById('tls-browser-summary').textContent = browserSummary(policy, annotations);
     const matches = document.getElementById('tls-browser-matches');
     matches.replaceChildren();
     const recommendations = document.getElementById('tls-browser-recommendations');
@@ -229,6 +244,8 @@
 
   function render(data) {
     lastResult = data;
+    const url = checkUrl(data);
+    window.history.replaceState({}, '', url.pathname + url.search);
     document.getElementById('tls-target').textContent = data.hostname + ' · ' + data.address + ':' + data.port + ' · ' + data.family.toUpperCase();
     document.getElementById('tls-badges').replaceChildren(
       badge(data.validation.status === 'valid' ? 'Trust path valid' : 'Trust path invalid', data.validation.status === 'valid' ? 'success' : 'error'),
@@ -274,6 +291,7 @@
       'Hostname: ' + data.hostname,
       'Endpoint: ' + data.address + ':' + data.port + ' (' + data.family + ')',
       'Checked at: ' + data.checked_at,
+      'Check link (runs a fresh check; campus network or VPN required): ' + checkUrl(data),
       'Trust path: ' + data.validation.status,
       'Hostname match: ' + (data.hostname_match ? 'matches' : 'mismatch'),
       'Revocation: not checked',
@@ -326,31 +344,283 @@
     return lines.join('\n');
   }
 
-  function download(contents, extension, mime) {
-    const url = URL.createObjectURL(new Blob([contents], { type: mime }));
+  function downloadBlob(blob, data, extension) {
+    const url = URL.createObjectURL(blob);
     const link = element('a');
     link.href = url;
-    link.download = lastResult.hostname + '-certificates.' + extension;
+    link.download = data.hostname + '-certificates.' + extension;
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  document.getElementById('tls-copy').addEventListener('click', async function () {
-    if (!lastResult) return;
+  function wrapCanvasText(context, text, maxWidth) {
+    const lines = [];
+    let current = '';
+    String(text).split(/\s+/).forEach(function (word) {
+      const candidate = current ? current + ' ' + word : word;
+      if (context.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+        return;
+      }
+      if (current) lines.push(current);
+      current = '';
+      // Fingerprints and hostnames may contain no spaces.
+      while (context.measureText(word).width > maxWidth && word.length > 1) {
+        let end = 1;
+        while (end < word.length && context.measureText(word.slice(0, end + 1)).width <= maxWidth) end += 1;
+        lines.push(word.slice(0, end));
+        word = word.slice(end);
+      }
+      current = word;
+    });
+    if (current) lines.push(current);
+    return lines.length ? lines : [''];
+  }
+
+  function createResultCanvas(data) {
+    const entries = [];
+    let shortened = false;
+    function add(style, text) {
+      text = String(text);
+      if (text.length > 1000) {
+        text = text.slice(0, 999) + '…';
+        shortened = true;
+      }
+      entries.push({ style: style, text: text });
+    }
+    add('title', 'TLS Certificate Results');
+    add('heading', data.hostname + (data.port === 443 ? '' : ':' + data.port));
+    add('meta', 'Checked: ' + displayDate(data.checked_at));
+    add('meta', 'Observed endpoint: ' + data.address + ':' + data.port + ' · ' + data.family.toUpperCase());
+    add('meta', 'Check link (fresh check; campus/VPN required): ' + checkUrl(data));
+    add('summary', 'Trust path: ' + data.validation.status + ' · Hostname: ' + (data.hostname_match ? 'matches' : 'mismatch') + ' · Revocation: not checked');
+    add('meta', 'TLS: ' + data.connection.tls_version + ' / ' + data.connection.cipher + ' · Trust bundle: ' + data.trust_store.label);
+    if (data.findings.length || data.validation.error) add('heading', 'Findings');
+    data.findings.forEach(function (finding) {
+      add('body', (finding.severity === 'error' ? 'Issue' : finding.severity === 'warning' ? 'Notice' : 'Info') + ': ' + finding.message);
+    });
+    if (data.validation.error) add('body', 'Validation details: ' + data.validation.error);
+    add('heading', 'Browser trust changes and CA notices');
+    add('body', browserSummary(data.browser_trust, policyAnnotations(data.browser_trust)));
+    policyAnnotations(data.browser_trust).forEach(function (match) {
+      add('record', policyLabel(match) + ': ' + match.certificate);
+      add('meta', match.in_validated_path ? 'In the validated path.' : 'Supplied only; not in the validated path.');
+      if (match.explanation) add('body', match.explanation);
+      add('body', match.action);
+      if (match.kind === 'ca_key_algorithm') add('meta', 'Planned CA-key deadline: ' + match.key_policy.planned_ca_deadline);
+      if (match.notice) match.notice.product_statements.forEach(function (statement) {
+        add('meta', statement.product + ' · ' + statement.date + ': ' + statement.criterion);
+      });
+      match.constraints.forEach(function (constraint) {
+        constraintFields(constraint).forEach(function (pair) { add('meta', pair[0] + ': ' + pair[1]); });
+      });
+    });
+    add('meta', policyLimits(data.browser_trust));
+    [['Server-supplied chain', data.supplied_chain], ['Validated trust path', data.verified_path]].forEach(function (section) {
+      add('heading', section[0]);
+      if (!section[1].length) add('body', 'No validated path available.');
+      section[1].forEach(function (cert, index) {
+        add('record', (index + 1) + '. ' + (cert.label || cert.subject) + ' · ' + dateStatus(cert));
+        add('body', 'Issuer: ' + cert.issuer);
+        add('meta', 'Valid: ' + displayDate(cert.not_before) + ' through ' + displayDate(cert.not_after));
+        add('meta', 'Key: ' + cert.public_key + ' · Signature: ' + signature(cert));
+        add('meta', 'Source: ' + (cert.source === 'trust_store' ? 'checker trust bundle' : 'server handshake'));
+        add('meta', 'SHA-256: ' + cert.sha256);
+      });
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas is unavailable');
+    const padding = 56;
+    const maxWidth = canvas.width - padding * 2;
+    const styles = {
+      title: { font: '700 38px "Open Sans", Arial, sans-serif', line: 48, before: 0, after: 4 },
+      heading: { font: '700 24px "Open Sans", Arial, sans-serif', line: 34, before: 24, after: 8 },
+      record: { font: '700 19px "Open Sans", Arial, sans-serif', line: 29, before: 14, after: 4 },
+      summary: { font: '600 19px "Open Sans", Arial, sans-serif', line: 29, before: 22, after: 16 },
+      body: { font: '400 19px "Open Sans", Arial, sans-serif', line: 29, before: 6, after: 4 },
+      meta: { font: '400 17px "Open Sans", Arial, sans-serif', line: 26, before: 0, after: 3 }
+    };
+    const layout = [];
+    let height = padding;
+    entries.some(function (entry) {
+      const style = styles[entry.style];
+      context.font = style.font;
+      const lines = wrapCanvasText(context, entry.text, maxWidth);
+      const blockHeight = style.before + lines.length * style.line + style.after;
+      // Leave room for limits and an explicit omission notice on large reports.
+      if (height + blockHeight > 9600) {
+        shortened = true;
+        return true;
+      }
+      layout.push({ entry: entry, style: style, lines: lines });
+      height += blockHeight;
+      return false;
+    });
+    const footer = (shortened ? 'Some details are omitted from this image. ' : 'Summary image. ') +
+      'Copy or download the text for the complete report. One endpoint observed from the application server. ' +
+      'Browser-policy signals are advisory. Revocation, intermediate retrieval, SCT signatures, and complete browser/TLS configuration were not checked.';
+    context.font = styles.meta.font;
+    const footerLines = wrapCanvasText(context, footer, maxWidth);
+    canvas.height = Math.ceil(height + 32 + footerLines.length * styles.meta.line + padding);
+    const palette = getComputedStyle(document.documentElement);
+    function color(name) { return palette.getPropertyValue(name).trim(); }
+    const navy = color('--unc-navy');
+    const muted = color('--unc-old-well-basin');
+    context.fillStyle = color('--unc-white');
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = navy;
+    context.fillRect(0, 0, 16, canvas.height);
+    let y = padding;
+    layout.forEach(function (item) {
+      y += item.style.before;
+      context.font = item.style.font;
+      if (item.entry.style === 'summary') {
+        context.fillStyle = color('--unc-cloud');
+        context.fillRect(padding - 14, y - 10, maxWidth + 28, item.lines.length * item.style.line + 20);
+      }
+      context.fillStyle = item.entry.style === 'meta' ? muted : navy;
+      item.lines.forEach(function (line) {
+        context.fillText(line, padding, y + item.style.line - 6);
+        y += item.style.line;
+      });
+      y += item.style.after;
+    });
+    y += 32;
+    context.font = styles.meta.font;
+    context.fillStyle = muted;
+    footerLines.forEach(function (line) {
+      context.fillText(line, padding, y + styles.meta.line - 6);
+      y += styles.meta.line;
+    });
+    return canvas;
+  }
+
+  function resultImageBlob(data) {
+    const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
+    return fontsReady.then(function () {
+      return new Promise(function (resolve, reject) {
+        createResultCanvas(data).toBlob(function (blob) {
+          if (blob) resolve(blob);
+          else reject(new Error('Unable to create image'));
+        }, 'image/png');
+      });
+    });
+  }
+
+  async function shareImage(copy) {
+    const data = lastResult;
+    if (!data) return;
+    closeShareMenu();
+    setShareFeedback('Preparing result image…', data);
+    const blobPromise = resultImageBlob(data);
     try {
-      await navigator.clipboard.writeText(reportText(lastResult));
-      status.textContent = 'Certificate report copied.';
+      if (copy && navigator.clipboard && navigator.clipboard.write && window.ClipboardItem && window.isSecureContext) {
+        try {
+          // Initiate clipboard access during the click, including on Safari.
+          await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blobPromise })]);
+          setShareFeedback('Certificate result image copied.', data);
+          return;
+        } catch (_) {
+          // A denied clipboard request still permits a local PNG download.
+        }
+      }
+      downloadBlob(await blobPromise, data, 'png');
+      setShareFeedback(copy ? 'Image copying is unavailable or was blocked, so the PNG was downloaded instead.' : 'Certificate result PNG downloaded.', data);
     } catch (_) {
-      status.textContent = 'Clipboard access is unavailable. Use Download report to save the text.';
+      setShareFeedback('Unable to create the result image. Use Download report to save the text.', data);
+    }
+  }
+
+  document.getElementById('tls-copy-image').addEventListener('click', function () { shareImage(true); });
+  document.getElementById('tls-download-image').addEventListener('click', function () { shareImage(false); });
+
+  function setShareMenuOpen(open) {
+    shareOptions.hidden = !open;
+    shareToggle.setAttribute('aria-expanded', String(open));
+  }
+
+  function closeShareMenu() {
+    setShareMenuOpen(false);
+    shareToggle.focus();
+  }
+
+  function setShareFeedback(message, data) {
+    // An image/clipboard promise may finish after another check has started.
+    if (lastResult === data) shareStatus.textContent = message;
+  }
+
+  function writeTextToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    const field = element('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.append(field);
+    field.select();
+    try {
+      return document.execCommand('copy') ? Promise.resolve() : Promise.reject(new Error('Copy command failed'));
+    } catch (error) {
+      return Promise.reject(error);
+    } finally {
+      field.remove();
+      shareToggle.focus();
+    }
+  }
+
+  shareToggle.addEventListener('click', function () {
+    setShareMenuOpen(shareOptions.hidden);
+  });
+  document.addEventListener('click', function (event) {
+    if (!shareMenu.contains(event.target)) setShareMenuOpen(false);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !shareOptions.hidden) {
+      event.preventDefault();
+      closeShareMenu();
+    }
+  });
+
+  document.getElementById('tls-copy-link').addEventListener('click', async function () {
+    const data = lastResult;
+    if (!data) return;
+    closeShareMenu();
+    try {
+      await writeTextToClipboard(checkUrl(data).toString());
+      setShareFeedback('Check link copied. Opening it runs a fresh check; campus network or VPN required.', data);
+    } catch (_) {
+      setShareFeedback('Unable to copy the check link. Copy it from the address bar instead.', data);
+    }
+  });
+  document.getElementById('tls-copy').addEventListener('click', async function () {
+    const data = lastResult;
+    if (!data) return;
+    closeShareMenu();
+    try {
+      await writeTextToClipboard(reportText(data));
+      setShareFeedback('Certificate results copied as text.', data);
+    } catch (_) {
+      setShareFeedback('Clipboard access is unavailable. Use Download report to save the text.', data);
     }
   });
   document.getElementById('tls-download').addEventListener('click', function () {
-    if (lastResult) download(reportText(lastResult), 'txt', 'text/plain;charset=utf-8');
+    if (!lastResult) return;
+    closeShareMenu();
+    downloadBlob(new Blob([reportText(lastResult)], { type: 'text/plain;charset=utf-8' }), lastResult, 'txt');
+    setShareFeedback('Certificate report downloaded.', lastResult);
   });
   document.getElementById('tls-pem').addEventListener('click', function () {
-    if (lastResult) download(lastResult.supplied_chain.map(function (cert) { return cert.pem; }).join(''), 'pem', 'application/x-pem-file');
+    if (!lastResult) return;
+    closeShareMenu();
+    downloadBlob(new Blob([lastResult.supplied_chain.map(function (cert) { return cert.pem; }).join('')], { type: 'application/x-pem-file' }), lastResult, 'pem');
+    setShareFeedback('Supplied PEM chain downloaded.', lastResult);
   });
 
   form.addEventListener('submit', async function (event) {
@@ -359,6 +629,8 @@
     form.setAttribute('aria-busy', 'true');
     results.hidden = true;
     lastResult = null;
+    setShareMenuOpen(false);
+    shareStatus.textContent = '';
     const spinner = element('i', null, 'fa-solid fa-spinner fa-spin me-1');
     spinner.setAttribute('aria-hidden', 'true');
     status.replaceChildren(spinner, document.createTextNode('Checking the website certificate and trust path…'));
@@ -383,4 +655,21 @@
       form.removeAttribute('aria-busy');
     }
   });
+
+  const sharedParams = new URLSearchParams(window.location.search);
+  const sharedHostname = sharedParams.get('hostname');
+  const sharedFamily = sharedParams.get('family') || 'ipv4';
+  const familyAllowed = sharedFamily === 'ipv4' ||
+    (sharedFamily === 'ipv6' && Array.from(family.options || []).some(function (option) { return option.value === sharedFamily; }));
+  if (sharedHostname && sharedHostname.length <= input.maxLength) {
+    input.value = sharedHostname;
+    if (familyAllowed) {
+      family.value = sharedFamily;
+      form.requestSubmit();
+    } else {
+      status.textContent = sharedFamily === 'ipv6'
+        ? 'This shared link requests IPv6, which is not enabled. Use Check to run a new IPv4 check.'
+        : 'This shared link has an unsupported connection type. Use Check to run a new check.';
+    }
+  }
 }());
