@@ -4,6 +4,8 @@ All notable changes to this project will be documented here. This project follow
 
 ## [Unreleased]
 
+## [1.16.3] - 2026-12-11
+
 ### Added
 
 - **Certificate result sharing** — a Share menu matching DNS Lookup offers fresh-check links, complete text reports, copyable summary images, and PNG downloads alongside the supplied PEM export. Links preserve the hostname, port, and connection family and require campus or VPN access to run. Images include the check timestamp, findings, browser-policy notices, chain summaries, and diagnostic limits; large summaries identify omitted details. Blocked or unsupported image copying falls back to a PNG download.
